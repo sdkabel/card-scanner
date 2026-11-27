@@ -17,67 +17,82 @@
    IDEA: a card sleeve held under a scanner bed light
    PICTURE: the live camera with a card-shaped guide and a lit name strip
    COLOUR and TYPE: felt-green black, sleeve gold, scan-light mint; Barlow Condensed + Barlow
-   LAYOUT: camera top, running tray below, actions pinned at bottom */
+   LAYOUT: header, Scan/Type switch, camera or search box, running list below */
 :root{--bg:#0f1412;--panel:#18201d;--line:#2a3531;--ink:#eef3f0;--dim:#9aaba4;--gold:#e9c46a;--mint:#38d9a9;--red:#ff6b5b;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
-button{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;cursor:pointer}
+button{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;cursor:pointer;touch-action:manipulation}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 button.pri{background:var(--mint);color:#06281d;border-color:var(--mint);font-weight:600}
-.top{display:flex;align-items:center;gap:8px;padding:8px 12px}
-.top h1{font:700 22px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em;flex:1}
+button:disabled{opacity:.45}
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px 6px}
+.top h1{font:700 22px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}
 select{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
-.icon{width:44px;padding:0;display:grid;place-items:center}
+.icon{width:44px;padding:0;display:grid;place-items:center;flex:none}
 .icon svg{width:22px;height:22px}
 .icon.on{background:var(--gold);color:#2a1e00;border-color:var(--gold)}
-.cam{position:relative;flex:0 0 auto;height:min(56vh,640px);background:#000;overflow:hidden}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 12px 8px;padding:4px;background:var(--panel);border-radius:12px}
+.modes button{border:0;background:none;min-height:40px;font-weight:600;color:var(--dim)}
+.modes button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.cam{position:relative;flex:0 0 auto;height:min(48vh,48dvh,560px);background:#000;overflow:hidden}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .guide{position:absolute;border:2px solid rgba(255,255,255,.85);border-radius:4.5%/3.2%;box-shadow:0 0 0 200vmax rgba(0,0,0,.5);transition:border-color .15s}
 .band{position:absolute;border:2px solid var(--mint);border-radius:4px;background:rgba(56,217,169,.1)}
 .guide.hit{border-color:var(--mint);box-shadow:0 0 0 200vmax rgba(10,60,44,.55)}
-.read{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;align-items:center;font-size:14px}
-.pill{background:rgba(15,20,18,.85);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
-.pill b{color:var(--mint);font-weight:600}
-.rate{flex:none;color:var(--dim)}
-.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,20,18,.9);text-align:center;padding:20px}
-.start p{color:var(--dim);max-width:30ch;margin:10px auto 18px}
-.start h2{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,20,18,.92);text-align:center;padding:20px}
+.start h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0}
+.start p{color:var(--dim);max-width:32ch;margin:8px auto 16px;font-size:15px}
 .start button{min-width:200px;font-size:18px}
-.sum{display:flex;align-items:baseline;gap:12px;padding:10px 12px 6px;border-bottom:1px solid var(--line)}
-.sum .big{font:700 28px/1 "Barlow Condensed",sans-serif;color:var(--gold)}
-.sum .dim{color:var(--dim);font-size:14px}
-.sum .sp{flex:1}
-.tray{flex:1;overflow-y:auto;padding:0 12px}
-.empty{color:var(--dim);text-align:center;padding:28px 10px}
-.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.row.new{animation:pop .6s ease-out}
+.camctl{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.status{flex:1;font-size:14px;line-height:1.3;color:var(--dim)}
+.status b{color:var(--mint);font-weight:600}
+.status .err{color:var(--red)}
+.snap{flex:none;font-weight:600}
+.typebox{padding:0 12px 8px;position:relative;z-index:3}
+.typebox form{display:flex;gap:8px}
+.typebox input{flex:1;min-height:48px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:17px}
+.sug{position:absolute;left:12px;right:12px;top:100%;margin-top:-4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:46dvh;max-height:46vh;overflow-y:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.sug button{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:6px 10px;min-height:52px}
+.sug button:last-child{border-bottom:0}
+.sug img{width:36px;height:50px;object-fit:cover;border-radius:3px;background:var(--bg)}
+.sug .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug .s{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug .p{font-size:14px;color:var(--dim);white-space:nowrap}
+.sug .plus{color:var(--mint);font-weight:700;font-size:20px}
+.sug .msg{padding:12px;color:var(--dim);font-size:14px}
+.sum{display:flex;align-items:baseline;gap:12px;padding:8px 12px 6px;border-bottom:1px solid var(--line)}
+.sum .big{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--gold)}
+.sum .dim{color:var(--dim);font-size:14px;flex:1}
+.sum button{min-height:36px}
+.tray{flex:1;overflow-y:auto;padding:0 12px calc(8px + env(safe-area-inset-bottom))}
+.empty{color:var(--dim);text-align:center;padding:22px 10px;font-size:15px}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.row.new{animation:pop .7s ease-out}
 @keyframes pop{from{background:rgba(56,217,169,.25)}to{background:transparent}}
-.row img{width:44px;height:61px;object-fit:cover;border-radius:3px;background:var(--panel)}
+.row img{width:40px;height:56px;object-fit:cover;border-radius:3px;background:var(--panel)}
 .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0;min-height:0;text-align:left;width:100%}
 .meta{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta .f{color:var(--gold)}
 .ctl{display:flex;align-items:center;gap:4px}
 .ctl button{width:36px;min-height:36px;padding:0;border-radius:8px}
-.ctl .q{width:26px;text-align:center;font-variant-numeric:tabular-nums}
-.ctl .pr{width:62px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
-.bar{display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
-.bar input{flex:1;min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.ctl .q{width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.ctl .pr{width:58px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:9}
 .sheet.open{display:flex}
-.sheet>div{background:var(--panel);width:100%;max-height:80vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet>div{background:var(--panel);width:100%;max-height:82vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .sheet h3{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .sheet .opt{display:flex;justify-content:space-between;gap:10px;width:100%;margin-bottom:6px;text-align:left;align-items:center}
 .sheet .opt span:last-child{color:var(--dim);white-space:nowrap}
 .sheet label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.sheet label input[type=checkbox]{width:22px;height:22px;accent-color:var(--mint)}
+.sheet label input[type=checkbox]{width:22px;height:22px;accent-color:var(--mint);flex:none}
 .sheet label input[type=text]{flex:1;max-width:60%;min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px}
 .sheet .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .sheet .btns button{flex:1 1 140px}
 .note{font-size:13px;color:var(--dim);margin:8px 0 0}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){.row.new{animation:none}}
 </style>
@@ -90,37 +105,48 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
     <option value="pkm">Pokémon</option>
     <option value="ygo">Yu-Gi-Oh!</option>
   </select>
-  <button class="icon" id="torch" aria-label="Flashlight" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 2h10v5l-3 4v11h-4V11L7 7z"/></svg></button>
-  <button class="icon" id="pause" aria-label="Pause scanning"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
   <button class="icon" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 
-<div class="cam" id="cam">
-  <video id="video" playsinline muted autoplay></video>
-  <div class="guide" id="guide"><div class="band" id="band"></div></div>
-  <div class="read"><div class="pill" id="status">Camera off</div><div class="rate" id="rate"></div></div>
-  <div class="start" id="start">
-    <div>
-      <h2>Fit the card in the frame</h2>
-      <p>Line the card's name up with the green strip. Each new card is added as soon as its name reads cleanly. Swap cards one after another.</p>
-      <button class="pri" id="go">Start camera</button>
-      <p class="note" id="startErr"></p>
+<div class="modes" role="group" aria-label="How to add cards">
+  <button id="mScan" aria-pressed="true">Scan with camera</button>
+  <button id="mType" aria-pressed="false">Type names</button>
+</div>
+
+<section id="scanView">
+  <div class="cam" id="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="guide" id="guide"><div class="band" id="band"></div></div>
+    <div class="start" id="start">
+      <div>
+        <h2>Fit the card in the frame</h2>
+        <p>Put the card's name in the green strip. New cards add themselves; swap to the next card after the beep.</p>
+        <button class="pri" id="go">Start camera</button>
+        <p class="note" id="startErr"></p>
+      </div>
     </div>
   </div>
-</div>
+  <div class="camctl">
+    <div class="status" id="status" aria-live="polite">Camera off</div>
+    <button class="icon" id="torch" aria-label="Flashlight" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 2h10v5l-3 4v11h-4V11L7 7z"/></svg></button>
+    <button class="icon" id="pause" aria-label="Pause scanning" disabled><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
+    <button class="snap pri" id="snap" disabled>Scan now</button>
+  </div>
+</section>
+
+<section class="typebox" id="typeView" hidden>
+  <form id="manual" autocomplete="off">
+    <input id="q" placeholder="Start typing a card name" enterkeyhint="done" aria-label="Card name" autocapitalize="words" spellcheck="false">
+  </form>
+  <div class="sug" id="sug" hidden></div>
+</section>
 
 <div class="sum">
   <span class="big" id="total">$0.00</span>
   <span class="dim" id="count">0 cards</span>
-  <span class="sp"></span>
   <button id="undo" disabled>Undo</button>
 </div>
 <div class="tray" id="tray"></div>
-
-<form class="bar" id="manual">
-  <input id="q" placeholder="Type a card name" autocomplete="off" enterkeyhint="search" aria-label="Card name">
-  <button class="pri">Add</button>
-</form>
 
 <div class="sheet" id="menuSheet"><div>
   <h3>Collection</h3>
@@ -132,11 +158,9 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <p class="note">The text list uses the "1 Name (SET) 123" format that Moxfield, Archidekt and ManaBox import. *F* marks foils.</p>
   <h3 style="margin-top:18px">Scanning</h3>
   <label>Sound on each add <input type="checkbox" id="optSound" checked></label>
-  <label>Vibrate on each add <input type="checkbox" id="optBuzz" checked></label>
+  <label>Vibrate on each add (Android) <input type="checkbox" id="optBuzz" checked></label>
   <label>Count the same card again after a swap <input type="checkbox" id="optRepeat" checked></label>
-  <label>New Magic scans are foil <input type="checkbox" id="optFoil"></label>
-  <label>Pokémon API key <input type="text" id="optKey" placeholder="optional"></label>
-  <p class="note">A free key from dev.pokemontcg.io raises the Pokémon lookup limit.</p>
+  <label>New Magic cards are foil <input type="checkbox" id="optFoil"></label>
   <div class="btns">
     <button id="clear" style="color:var(--red)">Clear collection</button>
     <button id="closeMenu" class="pri">Done</button>
@@ -151,12 +175,13 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => '$' + (Number(n) || 0).toFixed(2);
+const LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int';
 
 /* Name-strip position on each game's card, as fractions of the card's width and height */
 const GAMES = {
@@ -171,80 +196,120 @@ const store = {
   set(k, v){ try { localStorage.setItem('tcgscan.' + k, JSON.stringify(v)); } catch {} }
 };
 let items = store.get('items', []);
-let opts = Object.assign({sound:true, buzz:true, repeat:true, foil:false, key:'', game:'mtg'}, store.get('opts', {}));
-const history = [];
+let opts = Object.assign({sound:true, buzz:true, repeat:true, foil:false, key:'', game:'mtg', mode:'scan'}, store.get('opts', {}));
+const undoStack = [];
 const save = () => { store.set('items', items); store.set('opts', opts); };
 
 /* ---------- card lookups ---------- */
 const cache = new Map();
-let lastCall = 0;
+let nextSlot = 0;
 async function getJSON(url, headers){
-  const wait = 110 - (Date.now() - lastCall);
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastCall = Date.now();
-  const res = await fetch(url, {headers});
-  if (!res.ok) return null;
-  return res.json();
+  const now = Date.now(), at = Math.max(now, nextSlot);
+  nextSlot = at + 110;
+  if (at > now) await new Promise(r => setTimeout(r, at - now));
+  try { const res = await fetch(url, {headers}); return res.ok ? await res.json() : null; } catch { return null; }
 }
+/* Pokémon data comes from TCGdex (free, no key). Set order there is release order, used to pick the newest printing. */
+const TCGDEX = 'https://api.tcgdex.net/v2/en/';
+const POCKET = /^(A\d|B\d|P-A|P-B)/;
+let pkmSets = null;
+async function loadPkmSets(){
+  if (pkmSets) return pkmSets;
+  const j = await getJSON(TCGDEX + 'sets');
+  if (!j) return {};
+  pkmSets = {}; j.forEach((x, i) => { pkmSets[x.id] = {name:x.name, rank:i}; });
+  return pkmSets;
+}
+const pkmSetId = id => id.slice(0, id.lastIndexOf('-'));
+async function pkmSearch(text){
+  const j = await getJSON(TCGDEX + 'cards?pagination:itemsPerPage=80&name=' + encodeURIComponent(text));
+  return j ? j.filter(c => !POCKET.test(c.id)) : null;
+}
+async function pkmPrintings(name){
+  const [list, sets] = [await pkmSearch(name), await loadPkmSets()];
+  return (list || []).filter(c => c.name.toLowerCase() === name.toLowerCase())
+    .map(c => ({id:c.id, name:c.name, num:c.localId, setName:sets[pkmSetId(c.id)]?.name || pkmSetId(c.id).toUpperCase(), rank:sets[pkmSetId(c.id)]?.rank ?? -1}))
+    .sort((a, b) => b.rank - a.rank);
+}
+async function pkmCard(id){ const d = await getJSON(TCGDEX + 'cards/' + encodeURIComponent(id)); return d?.id ? fromPokemon(d) : null; }
 function fromScryfall(c){
   const face = c.card_faces?.[0] || {};
   return {game:'mtg', id:c.id, name:c.name, set:(c.set||'').toUpperCase(), setName:c.set_name, num:c.collector_number,
-    img:c.image_uris?.small || face.image_uris?.small || '', price:+c.prices?.usd || 0, priceFoil:+c.prices?.usd_foil || 0,
-    prints:c.prints_search_uri, finishes:c.finishes || []};
+    img:c.image_uris?.small || face.image_uris?.small || '', price:+c.prices?.usd || 0, priceFoil:+c.prices?.usd_foil || 0, prints:c.prints_search_uri};
 }
-function fromPokemon(c){
-  const p = c.tcgplayer?.prices || {};
-  const pick = p.normal || p.holofoil || p.reverseHolofoil || p['1stEditionHolofoil'] || Object.values(p)[0] || {};
-  return {game:'pkm', id:c.id, name:c.name, set:(c.set?.ptcgoCode || c.set?.id || '').toUpperCase(), setName:c.set?.name, num:c.number,
-    img:c.images?.small || '', price:+(pick.market || pick.mid) || 0, priceFoil:+(p.holofoil?.market || p.reverseHolofoil?.market) || 0, prints:'pkm:' + c.name};
+function fromPokemon(d){
+  const t = d.pricing?.tcgplayer || {};
+  const m = k => +(t[k]?.marketPrice || t[k]?.midPrice) || 0;
+  const normal = m('normal') || m('holofoil') || m('1st-edition-holofoil') || m('unlimited-holofoil') || m('reverse-holofoil');
+  return {game:'pkm', id:d.id, name:d.name, set:(d.set?.id || '').toUpperCase(), setName:d.set?.name || '', num:d.localId || '',
+    img:d.image ? d.image + '/low.webp' : '', price:normal, priceFoil:m('reverse-holofoil') || m('holofoil') || normal};
 }
 function fromYgo(c){
   const s = c.card_sets?.[0] || {};
   return {game:'ygo', id:String(c.id) + (s.set_code ? '-' + s.set_code : ''), name:c.name, set:s.set_code || '', setName:s.set_name || '', num:'',
-    img:c.card_images?.[0]?.image_url_small || '', price:+c.card_prices?.[0]?.tcgplayer_price || 0, priceFoil:0, prints:'ygo:' + c.name, sets:c.card_sets || []};
+    img:c.card_images?.[0]?.image_url_small || '', price:+c.card_prices?.[0]?.tcgplayer_price || 0, priceFoil:0};
 }
-async function lookup(game, text){
-  const k = game + '|' + text.toLowerCase();
+async function lookup(game, text, exact){
+  const k = game + '|' + (exact ? '=' : '') + text.toLowerCase();
   if (cache.has(k)) return cache.get(k);
   let card = null;
-  try {
-    if (game === 'mtg') {
-      const j = await getJSON('https://api.scryfall.com/cards/named?fuzzy=' + encodeURIComponent(text));
-      if (j && j.object === 'card') card = fromScryfall(j);
-    } else if (game === 'pkm') {
-      const h = opts.key ? {'X-Api-Key': opts.key} : undefined;
-      const base = 'https://api.pokemontcg.io/v2/cards?pageSize=1&orderBy=-set.releaseDate&q=';
-      const t = text.replace(/"/g,'');
-      let j = await getJSON(base + encodeURIComponent('!name:"' + t + '"'), h);
-      if (!j?.data?.length) j = await getJSON(base + encodeURIComponent('name:"' + t + '"'), h);
-      if (!j?.data?.length) {
-        const words = text.split(' ').filter(w => w.length > 2).map(w => 'name:' + w.replace(/[^A-Za-z]/g,'') + '*');
-        if (words.length) j = await getJSON(base + encodeURIComponent(words.join(' ')), h);
-      }
-      if (j?.data?.length) card = fromPokemon(j.data[0]);
-    } else {
-      const j = await getJSON('https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(text));
-      const list = j?.data || [];
-      const exact = list.find(c => c.name.toLowerCase() === text.toLowerCase());
-      const best = exact || list.sort((a, b) => a.name.length - b.name.length)[0];
-      if (best) card = fromYgo(best);
+  if (game === 'mtg') {
+    const j = await getJSON('https://api.scryfall.com/cards/named?' + (exact ? 'exact=' : 'fuzzy=') + encodeURIComponent(text));
+    if (j?.object === 'card') card = fromScryfall(j);
+  } else if (game === 'pkm') {
+    let name = text;
+    if (!exact) {
+      let list = await pkmSearch(text);
+      if (!list?.length) { const w = text.split(' ').filter(x => x.length > 3).sort((a, b) => b.length - a.length)[0]; if (w) list = await pkmSearch(w); }
+      const names = [...new Set((list || []).map(c => c.name))];
+      name = names.sort((a, b) => lev(a, text) - lev(b, text))[0];
+      if (!name || lev(name, text) > Math.max(2, text.length / 3)) name = null;
     }
-  } catch { card = null; }
-  cache.set(k, card);
+    const pr = name ? await pkmPrintings(name) : [];
+    if (pr.length) card = await pkmCard(pr[0].id);
+  } else {
+    const j = await getJSON('https://db.ygoprodeck.com/api/v7/cardinfo.php?' + (exact ? 'name=' : 'fname=') + encodeURIComponent(text));
+    const list = j?.data || [];
+    const best = list.find(c => c.name.toLowerCase() === text.toLowerCase()) || list.sort((a, b) => a.name.length - b.name.length)[0];
+    if (best) card = fromYgo(best);
+  }
+  if (card) cache.set(k, card);
   return card;
+}
+/* Typeahead: Magic returns names (looked up on tap); Pokémon and Yu-Gi-Oh! return ready cards */
+async function suggestions(game, text){
+  if (game === 'mtg') {
+    const j = await getJSON('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(text));
+    return j ? (j.data || []).slice(0, 12).map(name => ({name})) : null;
+  }
+  if (game === 'pkm') {
+    const list = await pkmSearch(text);
+    if (!list) return null;
+    const t = text.toLowerCase();
+    return [...new Set(list.map(c => c.name))]
+      .sort((a, b) => (b.toLowerCase().startsWith(t) - a.toLowerCase().startsWith(t)) || a.length - b.length)
+      .slice(0, 12).map(name => ({name}));
+  }
+  const j = await getJSON('https://db.ygoprodeck.com/api/v7/cardinfo.php?num=40&offset=0&fname=' + encodeURIComponent(text));
+  if (!j) return [];
+  const t = text.toLowerCase();
+  return (j.data || []).sort((a, b) => (b.name.toLowerCase().startsWith(t) - a.name.toLowerCase().startsWith(t)) || a.name.length - b.name.length)
+    .map(c => ({name:c.name, card:fromYgo(c)}));
 }
 
 /* ---------- collection ---------- */
 const keyOf = it => it.game + '|' + it.id + '|' + (it.foil ? 'f' : 'n');
-function addCard(card, foil, flash){
+function addCard(card, foil){
   const it = Object.assign({}, card, {foil: !!foil, qty: 1});
   const found = items.find(x => keyOf(x) === keyOf(it));
-  if (found) { found.qty++; history.push({type:'inc', key:keyOf(found)}); items = [found, ...items.filter(x => x !== found)]; }
-  else { items.unshift(it); history.push({type:'add', key:keyOf(it)}); }
-  save(); render(flash ? keyOf(it) : null);
+  if (found) { found.qty++; undoStack.push({type:'inc', key:keyOf(found)}); items = [found, ...items.filter(x => x !== found)]; }
+  else { items.unshift(it); undoStack.push({type:'add', key:keyOf(it)}); }
+  save(); render(keyOf(it));
+  $('tray').scrollTop = 0;
+  return found ? found.qty : 1;
 }
 function undo(){
-  const h = history.pop(); if (!h) return;
+  const h = undoStack.pop(); if (!h) return;
   const it = items.find(x => keyOf(x) === h.key); if (!it) return render();
   if (h.type === 'inc' && it.qty > 1) it.qty--; else items = items.filter(x => x !== it);
   lastAdded = null; save(); render(); toast('Removed ' + it.name);
@@ -254,8 +319,8 @@ function render(flashKey){
   const n = items.reduce((s, x) => s + x.qty, 0);
   $('count').textContent = n + (n === 1 ? ' card' : ' cards') + (items.length !== n ? ' · ' + items.length + ' unique' : '');
   $('total').textContent = money(items.reduce((s, x) => s + unitPrice(x) * x.qty, 0));
-  $('undo').disabled = !history.length;
-  if (!items.length) { $('tray').innerHTML = '<p class="empty">Scanned cards appear here, newest first. Prices are TCGplayer market in US dollars.</p>'; return; }
+  $('undo').disabled = !undoStack.length;
+  if (!items.length) { $('tray').innerHTML = '<p class="empty">Cards you add appear here, newest first. Tap a name to change its set or mark it foil. Prices are TCGplayer market, US dollars.</p>'; return; }
   $('tray').innerHTML = items.map((it, i) => `
     <div class="row${keyOf(it) === flashKey ? ' new' : ''}">
       <img src="${esc(it.img)}" alt="" loading="lazy">
@@ -279,36 +344,34 @@ $('tray').addEventListener('click', e => {
 });
 
 /* ---------- choose printing / foil ---------- */
-let printTarget = null;
 async function openPrints(it){
-  printTarget = it;
   $('printTitle').textContent = it.name;
   $('prints').innerHTML = '<p class="note">Loading printings…</p>';
   $('printSheet').classList.add('open');
   let list = [];
-  try {
-    if (it.game === 'mtg' && it.prints) {
-      const j = await getJSON(it.prints); list = (j?.data || []).map(fromScryfall);
-    } else if (it.game === 'pkm') {
-      const h = opts.key ? {'X-Api-Key': opts.key} : undefined;
-      const j = await getJSON('https://api.pokemontcg.io/v2/cards?pageSize=60&orderBy=-set.releaseDate&q=' + encodeURIComponent('!name:"' + it.name + '"'), h);
-      list = (j?.data || []).map(fromPokemon);
-    } else if (it.game === 'ygo') {
-      const j = await getJSON('https://db.ygoprodeck.com/api/v7/cardinfo.php?name=' + encodeURIComponent(it.name));
-      const c = j?.data?.[0];
-      if (c) list = (c.card_sets || []).map(s => Object.assign(fromYgo(c), {id:c.id + '-' + s.set_code, set:s.set_code, setName:s.set_name + ' · ' + s.set_rarity, price:+s.set_price || 0}));
-    }
-  } catch {}
+  if (it.game === 'mtg' && it.prints) {
+    const j = await getJSON(it.prints); list = (j?.data || []).map(fromScryfall);
+  } else if (it.game === 'pkm') {
+    list = (await pkmPrintings(it.name)).map(p => ({id:p.id, name:p.name, setName:p.setName, num:p.num, lazy:true}));
+  } else if (it.game === 'ygo') {
+    const j = await getJSON('https://db.ygoprodeck.com/api/v7/cardinfo.php?name=' + encodeURIComponent(it.name));
+    const c = j?.data?.[0];
+    if (c) list = (c.card_sets || []).map(s => Object.assign(fromYgo(c), {id:c.id + '-' + s.set_code, set:s.set_code, setName:s.set_name + ' · ' + s.set_rarity, price:+s.set_price || 0}));
+  }
   const foilBtn = `<button class="opt" data-foil="1"><span>${it.foil ? 'Mark as non-foil' : 'Mark as foil'}</span><span></span></button>`;
-  $('prints').innerHTML = foilBtn + (list.length ? list.map((p, i) => `<button class="opt" data-p="${i}"><span>${esc(p.setName || p.set)}${p.num ? ' #' + esc(p.num) : ''}</span><span>${money(it.foil ? (p.priceFoil || p.price) : p.price)}</span></button>`).join('') : '<p class="note">No other printings found.</p>');
-  $('prints').onclick = e => {
+  $('prints').innerHTML = foilBtn + (list.length ? list.map((p, i) => `<button class="opt" data-p="${i}"><span>${esc(p.setName || p.set)}${p.num ? ' #' + esc(p.num) : ''}</span><span>${p.lazy ? '' : money(it.foil ? (p.priceFoil || p.price) : p.price)}</span></button>`).join('') : '<p class="note">No other printings found.</p>');
+  $('prints').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     const old = keyOf(it);
     if (b.dataset.foil) it.foil = !it.foil;
-    else { const p = list[+b.dataset.p]; Object.assign(it, p, {foil: it.foil, qty: it.qty}); }
+    else {
+      let p = list[+b.dataset.p];
+      if (p.lazy) { b.lastElementChild.textContent = 'Loading…'; p = await pkmCard(p.id); if (!p) return toast('Couldn\'t load that printing'); }
+      Object.assign(it, p, {foil: it.foil, qty: it.qty});
+    }
     const dup = items.find(x => x !== it && keyOf(x) === keyOf(it));
     if (dup) { dup.qty += it.qty; items = items.filter(x => x !== it); }
-    history.forEach(h => { if (h.key === old) h.key = keyOf(dup || it); });
+    undoStack.forEach(h => { if (h.key === old) h.key = keyOf(dup || it); });
     save(); render(); $('printSheet').classList.remove('open');
   };
 }
@@ -331,25 +394,79 @@ $('share').onclick = async () => {
 let clearArmed = false;
 $('clear').onclick = () => {
   if (!clearArmed) { clearArmed = true; $('clear').textContent = 'Tap again to clear everything'; setTimeout(() => { clearArmed = false; $('clear').textContent = 'Clear collection'; }, 3000); return; }
-  items = []; history.length = 0; lastAdded = null; save(); render(); $('menuSheet').classList.remove('open'); toast('Collection cleared');
+  items = []; undoStack.length = 0; lastAdded = null; save(); render(); $('menuSheet').classList.remove('open'); toast('Collection cleared');
 };
 
-/* ---------- options ---------- */
+/* ---------- menu and options ---------- */
 $('menu').onclick = () => $('menuSheet').classList.add('open');
 $('closeMenu').onclick = () => $('menuSheet').classList.remove('open');
 document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) s.classList.remove('open'); }));
 const bind = (id, k, prop) => { const el = $(id); el[prop] = opts[k]; el.onchange = () => { opts[k] = el[prop]; save(); }; };
-bind('optSound','sound','checked'); bind('optBuzz','buzz','checked'); bind('optRepeat','repeat','checked'); bind('optFoil','foil','checked'); bind('optKey','key','value');
+bind('optSound','sound','checked'); bind('optBuzz','buzz','checked'); bind('optRepeat','repeat','checked'); bind('optFoil','foil','checked');
 $('game').value = opts.game;
-$('game').onchange = () => { opts.game = $('game').value; save(); layout(); setChars(); lastAdded = null; prevText = ''; };
+$('game').onchange = () => { opts.game = $('game').value; save(); if (opts.game === 'pkm') loadPkmSets(); layout(); setChars(); lastAdded = null; prevText = ''; if (opts.mode === 'type') { suggest(); $('q').focus(); } };
 $('undo').onclick = undo;
+
+/* ---------- Scan / Type switch ---------- */
+function setMode(m){
+  opts.mode = m; save();
+  $('mScan').setAttribute('aria-pressed', m === 'scan');
+  $('mType').setAttribute('aria-pressed', m === 'type');
+  $('scanView').hidden = m !== 'scan';
+  $('typeView').hidden = m !== 'type';
+  if (m === 'type') { $('q').focus(); suggest(); }
+  else { $('sug').hidden = true; requestAnimationFrame(layout); }
+}
+$('mScan').onclick = () => setMode('scan');
+$('mType').onclick = () => setMode('type');
+
+/* ---------- typing with suggestions ---------- */
+const q = $('q'), sug = $('sug');
+let sugList = [], sugSeq = 0, sugTimer;
+q.addEventListener('input', () => { clearTimeout(sugTimer); sugTimer = setTimeout(suggest, 180); });
+async function suggest(){
+  const t = q.value.trim(), my = ++sugSeq;
+  if (t.length < 2) { sugList = []; sug.hidden = true; return; }
+  if (sug.hidden || !sugList.length) { sug.innerHTML = '<div class="msg">Searching…</div>'; sug.hidden = false; }
+  const list = await suggestions(opts.game, t);
+  if (my !== sugSeq) return;
+  sugList = list || [];
+  sug.hidden = false;
+  if (list === null) { sug.innerHTML = '<div class="msg">The card database didn\'t answer. Check your connection and keep typing to retry.</div>'; return; }
+  if (!sugList.length) { sug.innerHTML = '<div class="msg">No cards match "' + esc(t) + '". Check the spelling.</div>'; return; }
+  sug.innerHTML = sugList.map((s, i) => {
+    const c = s.card;
+    return `<button type="button" data-i="${i}">${c ? `<img src="${esc(c.img)}" alt="">` : '<span class="plus">+</span>'}
+      <span><div class="n">${esc(s.name)}</div>${c ? `<div class="s">${esc(c.setName || c.set)}${c.num ? ' · #' + esc(c.num) : ''}</div>` : ''}</span>
+      <span class="p">${c ? money(c.price) : ''}</span></button>`;
+  }).join('');
+}
+sug.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+sug.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const s = sugList[+b.dataset.i]; if (!s) return;
+  q.value = ''; sug.hidden = true; sugList = []; q.focus();
+  addPick(s);
+});
+async function addPick(s){
+  let card = s.card;
+  if (!card) { toast('Adding ' + s.name + '…'); card = await lookup(opts.game, s.name, true); }
+  if (!card) return toast('Couldn\'t load ' + s.name + '. Try again.');
+  const n = addCard(card, opts.game === 'mtg' && opts.foil);
+  toast('Added ' + card.name + (n > 1 ? ' (now ' + n + ')' : ''));
+}
 $('manual').addEventListener('submit', async e => {
   e.preventDefault();
-  const t = $('q').value.trim(); if (!t) return;
-  status('Looking up <b>' + esc(t) + '</b>…');
+  const t = q.value.trim(); if (!t) return;
+  clearTimeout(sugTimer);
+  q.value = ''; sug.hidden = true; q.focus();
+  const first = sugList[0];
+  sugList = [];
+  if (first && first.name.toLowerCase().startsWith(t.toLowerCase())) return addPick(first);
+  toast('Looking up ' + t + '…');
   const c = await lookup(opts.game, t);
-  if (c) { addCard(c, opts.game === 'mtg' && opts.foil, true); $('q').value = ''; status('Added <b>' + esc(c.name) + '</b>'); }
-  else toast('No match for "' + t + '"');
+  if (c) { const n = addCard(c, opts.game === 'mtg' && opts.foil); toast('Added ' + c.name + (n > 1 ? ' (now ' + n + ')' : '')); }
+  else { if (!q.value) { q.value = t; q.select(); } toast('No match for "' + t + '". Fix the spelling or pick from the list.'); suggest(); }
 });
 
 /* ---------- feedback ---------- */
@@ -362,15 +479,40 @@ let toastTimer;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800); }
 const status = html => { $('status').innerHTML = html; };
 
+/* ---------- text reader (loads in the background as soon as the page opens) ---------- */
+let worker = null, ocrState = 'idle', ocrMsg = '';
+function showOcr(){ if (camOn && ocrState !== 'ready') status(ocrMsg); }
+async function initOCR(){
+  if (ocrState === 'loading' || ocrState === 'ready') return;
+  ocrState = 'loading'; ocrMsg = 'Getting the text reader ready…'; showOcr();
+  try {
+    if (!window.Tesseract) throw new Error('script');
+    const make = Tesseract.createWorker('eng', 1, {langPath: LANG_PATH, logger: m => {
+      if (m.status && m.status !== 'recognizing text' && typeof m.progress === 'number') { ocrMsg = 'Getting the text reader ready… ' + Math.round(m.progress * 100) + '%'; showOcr(); }
+    }});
+    const w = await Promise.race([make, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 75000))]);
+    await w.setParameters({tessedit_pageseg_mode: '7', debug_file: '/dev/null'});
+    worker = w; ocrState = 'ready';
+    await setChars();
+    if (camOn) status('Looking for a card…');
+    $('snap').disabled = !camOn;
+  } catch (e) {
+    ocrState = 'failed';
+    ocrMsg = '<span class="err">The text reader didn\'t load.</span> <button id="retry" style="min-height:32px">Retry</button> or use Type names.';
+    showOcr(); if (!camOn) status(ocrMsg);
+  }
+}
+$('scanView').addEventListener('click', e => { if (e.target.id === 'retry') { ocrState = 'idle'; initOCR(); } });
+async function setChars(){ if (worker) await worker.setParameters({tessedit_char_whitelist: GAMES[opts.game].chars}); }
+
 /* ---------- camera + guide geometry ---------- */
 const video = $('video'), cam = $('cam'), guide = $('guide'), band = $('band');
-let stream, track, running = false, paused = false, worker, guideBox = {x:0,y:0,w:0,h:0};
+let stream, track, camOn = false, paused = false, guideBox = {x:0,y:0,w:0,h:0};
 function layout(){
-  const W = cam.clientWidth, H = cam.clientHeight;
-  const room = H - 64;
-  let h = room * .96, w = h * 63 / 88;
-  if (w > W * .8) { w = W * .8; h = w * 88 / 63; }
-  guideBox = {x:(W - w) / 2, y:Math.max(6, (room - h) / 2), w, h};
+  const W = cam.clientWidth, H = cam.clientHeight; if (!W || !H) return;
+  let h = H * .92, w = h * 63 / 88;
+  if (w > W * .82) { w = W * .82; h = w * 88 / 63; }
+  guideBox = {x:(W - w) / 2, y:(H - h) / 2, w, h};
   Object.assign(guide.style, {left:guideBox.x + 'px', top:guideBox.y + 'px', width:w + 'px', height:h + 'px'});
   const b = GAMES[opts.game].band;
   Object.assign(band.style, {left:b.l * 100 + '%', width:(b.r - b.l) * 100 + '%', top:b.t * 100 + '%', height:(b.b - b.t) * 100 + '%'});
@@ -380,10 +522,10 @@ const ro = new ResizeObserver(layout); ro.observe(cam);
 function bandInVideo(){
   const vw = video.videoWidth, vh = video.videoHeight, W = cam.clientWidth, H = cam.clientHeight;
   const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
-  const b = GAMES[opts.game].band, g = guideBox;
-  const pad = .012;
+  const b = GAMES[opts.game].band, g = guideBox, pad = .012;
   const sx = g.x + (b.l - pad) * g.w, sy = g.y + (b.t - pad) * g.h, sw = (b.r - b.l + 2 * pad) * g.w, sh = (b.b - b.t + 2 * pad) * g.h;
-  return {x:(sx - ox) / s, y:(sy - oy) / s, w:sw / s, h:sh / s};
+  const x = Math.max(0, (sx - ox) / s), y = Math.max(0, (sy - oy) / s);
+  return {x, y, w:Math.min(vw - x, sw / s), h:Math.min(vh - y, sh / s)};
 }
 
 const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently:true});
@@ -407,12 +549,10 @@ function grabBand(){
   octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height); octx.drawImage(work, M, M);
   return out;
 }
-
 function clean(t){
   let s = t.replace(/[\r\n]+/g, ' ').replace(/[^A-Za-z0-9' ,.\-!&]/g, ' ').replace(/\s+/g, ' ').trim();
   if (opts.game === 'pkm') s = s.replace(/^(BASIC|STAGE ?[12I]+|STAGE)\s+/i, '').replace(/\s+(HP.*)$/i, '');
-  s = s.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9!]+$/g, '');
-  return s;
+  return s.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9!]+$/g, '');
 }
 function lev(a, b){
   a = a.toLowerCase(); b = b.toLowerCase();
@@ -422,61 +562,61 @@ function lev(a, b){
   return p[b.length];
 }
 
-let prevText = '', stable = 0, emptyRun = 0, lastAdded = null, frames = 0, fpsT = Date.now();
-async function setChars(){ if (worker) await worker.setParameters({tessedit_char_whitelist: GAMES[opts.game].chars}); }
+let prevText = '', stable = 0, emptyRun = 0, lastAdded = null, forceScan = 0;
+function scanned(card){
+  lastAdded = card.name;
+  const n = addCard(card, card.game === 'mtg' && opts.foil);
+  guide.classList.add('hit'); setTimeout(() => guide.classList.remove('hit'), 500);
+  beep(); if (opts.buzz) try { navigator.vibrate?.(40); } catch {}
+  status('Added <b>' + esc(card.name) + '</b>' + (n > 1 ? ' (now ' + n + ')' : '') + (card.price ? ' · ' + money(card.price) : '') + '. Next card.');
+}
 async function scanOnce(){
   const {data} = await worker.recognize(grabBand());
-  frames++;
-  if (Date.now() - fpsT > 2000) { $('rate').textContent = (frames / ((Date.now() - fpsT) / 1000)).toFixed(1) + ' reads/s'; frames = 0; fpsT = Date.now(); }
-  const text = clean(data.text || '');
-  if (text.replace(/[^A-Za-z]/g, '').length < 3 || data.confidence < 50) {
+  const text = clean(data.text || ''), forced = forceScan > 0;
+  if (forced) forceScan--;
+  if (text.replace(/[^A-Za-z]/g, '').length < 3 || data.confidence < 45) {
     emptyRun++; stable = 0; prevText = '';
-    if (emptyRun >= 3) { lastAdded = null; guide.classList.remove('hit'); status('Looking for a card…'); }
+    if (emptyRun >= 3) { lastAdded = null; status('Looking for a card…'); }
+    if (forced && !forceScan) status('Couldn\'t read a name. Move closer, cut the glare, or use Type names.');
     return;
   }
   emptyRun = 0;
   if (prevText && lev(text, prevText) <= Math.max(1, text.length / 8)) stable++; else stable = 1;
   prevText = text;
-  status('Reading <b>' + esc(text) + '</b>');
-  if (stable < 2) return;
+  if (!forced) status('Reading <b>' + esc(text) + '</b>…');
+  if (stable < 2 && !forced) return;
   const card = await lookup(opts.game, text);
-  if (!card || paused) return;
-  if (lastAdded === card.name) { status('<b>' + esc(card.name) + '</b> added · swap to the next card'); return; }
-  if (!opts.repeat && items.some(x => x.game === card.game && x.name === card.name)) { lastAdded = card.name; status('<b>' + esc(card.name) + '</b> is already in the list'); return; }
-  lastAdded = card.name;
-  addCard(card, card.game === 'mtg' && opts.foil, true);
-  guide.classList.add('hit');
-  beep(); if (opts.buzz) try { navigator.vibrate?.(40); } catch {}
-  status('Added <b>' + esc(card.name) + '</b>' + (card.price ? ' · ' + money(card.price) : ''));
+  if (!card) { if (forced && !forceScan) status('Read "' + esc(text) + '" but found no match. Try again or use Type names.'); return; }
+  if (paused || opts.mode !== 'scan') return;
+  if (forced) { forceScan = 0; return scanned(card); }
+  if (lastAdded === card.name) { status('<b>' + esc(card.name) + '</b> added. Swap to the next card, or tap Scan now to add another copy.'); return; }
+  if (!opts.repeat && items.some(x => x.game === card.game && x.name === card.name)) { lastAdded = card.name; status('<b>' + esc(card.name) + '</b> is already in the list.'); return; }
+  scanned(card);
 }
 async function loop(){
-  while (running) {
-    if (!paused && video.readyState >= 2 && video.videoWidth) { try { await scanOnce(); } catch (e) { console.warn(e); } }
-    await new Promise(r => setTimeout(r, paused ? 250 : 40));
+  while (camOn) {
+    const ready = ocrState === 'ready' && opts.mode === 'scan' && !document.hidden && video.readyState >= 2 && video.videoWidth;
+    if (ready && (!paused || forceScan)) { try { await scanOnce(); } catch (e) { console.warn(e); } }
+    await new Promise(r => setTimeout(r, ready && !paused ? 30 : 250));
   }
 }
+$('snap').onclick = () => { forceScan = 3; stable = 0; status('Reading…'); };
 
 $('go').onclick = async () => {
   $('startErr').textContent = '';
   try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
-  if (!navigator.mediaDevices?.getUserMedia) { $('startErr').textContent = 'This browser cannot open the camera here. Open the page over https in Safari or Chrome.'; return; }
+  if (!navigator.mediaDevices?.getUserMedia) { $('startErr').textContent = 'This browser can\'t open the camera here. Open the page in Safari or Chrome.'; return; }
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}});
-  } catch (e) { $('startErr').textContent = 'Camera permission was refused. Allow camera access for this site in your browser settings, then try again.'; return; }
-  video.srcObject = stream; await video.play().catch(() => {});
+  } catch { $('startErr').textContent = 'Camera access was refused. Allow the camera for this site in your browser settings, then try again.'; return; }
+  video.srcObject = stream; video.play().catch(() => {});
   track = stream.getVideoTracks()[0];
-  try { await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); } catch {}
+  track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(() => {});
   try { if (track.getCapabilities?.().torch) $('torch').hidden = false; } catch {}
-  $('start').hidden = true;
-  status('Loading the text reader…');
-  if (!worker) {
-    if (!window.Tesseract) { status('The text reader did not load. Check your connection and reload.'); return; }
-    worker = await Tesseract.createWorker('eng', 1);
-    await worker.setParameters({tessedit_pageseg_mode: '7', preserve_interword_spaces: '1'});
-    await setChars();
-  }
-  status('Looking for a card…');
-  running = true; loop();
+  $('start').hidden = true; camOn = true; $('pause').disabled = false;
+  if (ocrState === 'ready') { $('snap').disabled = false; status('Looking for a card…'); }
+  else { if (ocrState === 'failed') { ocrState = 'idle'; initOCR(); } showOcr(); }
+  loop();
 };
 let torchOn = false;
 $('torch').onclick = async () => { torchOn = !torchOn; try { await track.applyConstraints({advanced:[{torch:torchOn}]}); $('torch').classList.toggle('on', torchOn); } catch { toast('Flashlight not available'); } };
@@ -484,11 +624,12 @@ $('pause').onclick = () => {
   paused = !paused;
   $('pause').classList.toggle('on', paused);
   $('pause').setAttribute('aria-label', paused ? 'Resume scanning' : 'Pause scanning');
-  status(paused ? 'Paused' : 'Looking for a card…');
+  status(paused ? 'Paused. Tap Scan now to read one card, or tap pause again to resume.' : 'Looking for a card…');
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden && running) { paused = true; $('pause').classList.add('on'); status('Paused'); } });
 
-layout(); render();
+setMode(opts.mode === 'type' ? 'type' : 'scan');
+layout(); render(); initOCR();
+if (opts.game === 'pkm') loadPkmSets();
 }
 </script>
 </body>
