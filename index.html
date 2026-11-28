@@ -1526,10 +1526,13 @@ function doImport(){
   }
   const cmdrLabel = cmdr ? cmdr.name : (p.cmdrName || 'Unknown commander');
   const d = {id:'d' + Date.now(), title:p.name || cmdrLabel, cmdr:cmdrLabel, cards, basics, score:null, warn:[], themes:[], tribes:[], fromClaude:true, missing};
-  decks.push(d); saveDecks(); decksDirty = true;
+  /* one saved deck per commander: an updated list replaces the old one */
+  const old = decks.findIndex(x => x.cmdr === d.cmdr);
+  if (old >= 0) { d.id = decks[old].id; decks[old] = d; } else decks.push(d);
+  saveDecks(); decksDirty = true;
   closeSheet('importSheet'); $('importText').value = '';
   deckView = d; setTab('decks');
-  toast('Imported ' + (1 + cards.length + Object.values(basics).reduce((a, b) => a + b, 0)) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
+  toast((old >= 0 ? 'Updated ' : 'Imported ') + (1 + cards.length + Object.values(basics).reduce((a, b) => a + b, 0)) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
 }
 $('importGo').onclick = doImport;
 $('importPaste').onclick = async () => { try { $('importText').value = await navigator.clipboard.readText(); } catch { toast('Tap the box and paste instead'); $('importText').focus(); } };
