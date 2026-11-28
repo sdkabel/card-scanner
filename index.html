@@ -282,6 +282,23 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <div class="btns"><button id="pullCopy">Copy pull list</button><button class="pri" data-close>Done</button></div>
 </div></div>
 
+<div class="sheet" id="sendSheet"><div>
+  <h3>Send my pool to Claude</h3>
+  <p class="note" id="sendNote"></p>
+  <ol class="note" style="padding-left:18px;line-height:1.6">
+    <li>Tap <b>Share to Claude</b> and pick the Claude app (or tap <b>Save file</b>).</li>
+    <li>In your MTG Decks project, start a chat, attach the file and say "Update my card pool."</li>
+    <li>Claude replaces the pool in the project, so every deck chat works from your current collection.</li>
+  </ol>
+  <div class="btns"><button class="pri" id="sendShare">Share to Claude</button><button id="sendSave">Save file</button><button id="sendCopy">Copy as text</button><button data-close>Close</button></div>
+</div></div>
+<div class="sheet" id="importSheet"><div>
+  <h3>Import a deck from Claude</h3>
+  <p class="note">In Claude, tap Copy on the deck list (one card per line, like "1 Sol Ring"), then paste it here. The deck is saved, its cards are reserved, and you get a pull list. Cards you don't own are listed separately.</p>
+  <textarea id="importText" rows="10" placeholder="Deck: Sidar Knights&#10;Commander: Sidar Jabari of Zhalfir&#10;1 Sol Ring&#10;1 Arcane Signet&#10;11 Plains" style="width:100%;margin-top:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,system-ui,sans-serif"></textarea>
+  <div class="btns"><button id="importPaste">Paste</button><button class="pri" id="importGo">Import deck</button><button data-close>Cancel</button></div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js"></script>
@@ -384,7 +401,7 @@ function searchIndex(ix, text, limit){
   }
   hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const out = [], seen = new Set();
-  for (const h of hits) { if (seen.has(h[2].label)) continue; seen.add(h[2].label); out.push(h[2]); if (out.length >= limit) break; }
+  for (const h of hits) { const id = h[2].label + '|' + (h[2].alias || ''); if (seen.has(id)) continue; seen.add(id); out.push(h[2]); if (out.length >= limit) break; }
   if (!out.length && q.length >= 4) { const m = matchIndex(ix, q); if (m && m.sim >= .6) out.push(Object.assign({guess:true}, m.e)); }
   return out;
 }
@@ -397,20 +414,30 @@ const mtgCache = new Map();
 function fromScryfall(c){
   const faces = c.card_faces || [];
   const face = faces[0] || {};
+  const pt = c.power != null ? c.power + '/' + c.toughness : face.power != null ? face.power + '/' + face.toughness : c.loyalty || face.loyalty || '';
   return {game:'mtg', id:c.id, name:c.name, set:(c.set || '').toUpperCase(), setName:c.set_name, num:c.collector_number,
     img:c.image_uris?.small || face.image_uris?.small || '', imgL:c.image_uris?.normal || face.image_uris?.normal || '',
-    price:+c.prices?.usd || 0, priceFoil:+c.prices?.usd_foil || 0, prints:c.prints_search_uri,
-    meta:{type:c.type_line || faces.map(f => f.type_line).join(' // '), cmc:c.cmc || 0, ci:c.color_identity || [], mana:c.mana_cost ?? (face.mana_cost || ''),
-      oracle:c.oracle_text ?? faces.map(f => f.oracle_text || '').join('\n'), rank:c.edhrec_rank || 0, rarity:c.rarity || '',
+    price:+c.prices?.usd || 0, priceFoil:+c.prices?.usd_foil || 0, prints:c.prints_search_uri, flavor:c.flavor_name || face.flavor_name || '',
+    meta:{v:2, type:c.type_line || faces.map(f => f.type_line).join(' // '), cmc:c.cmc || 0, ci:c.color_identity || [],
+      mana:c.mana_cost ?? faces.map(f => f.mana_cost || '').filter(Boolean).join(' // '), pt,
+      oracle:c.oracle_text ?? faces.map(f => '[' + f.name + '] ' + (f.oracle_text || '')).join('\n'), rank:c.edhrec_rank || 0, rarity:c.rarity || '',
       legal:c.legalities?.commander === 'legal', produced:c.produced_mana || []}};
 }
 async function loadMtg(){
   if (mtgState === 'ready' || mtgState === 'loading') return;
   mtgState = 'loading'; dataMsg();
   let cat = await idb.get('mtgNames');
-  if (!cat || Date.now() - cat.t > 7 * DAY) {
+  if (!cat || !cat.flavors || Date.now() - cat.t > 7 * DAY) {
     const j = await api('https://api.scryfall.com/catalog/card-names');
-    if (j?.data) { cat = {t:Date.now(), names:j.data}; idb.set('mtgNames', cat); }
+    /* printings sold under another name (Secret Lair, Godzilla and similar): the printed name maps to the real card */
+    const flavors = [];
+    let url = 'https://api.scryfall.com/cards/search?q=has%3Aflavorname&unique=prints';
+    for (let page = 0; url && page < 12; page++) {
+      const f = await api(url); if (!f) break;
+      (f.data || []).forEach(c => { const fl = c.flavor_name || c.card_faces?.[0]?.flavor_name; if (fl) flavors.push({f:fl, n:c.name, id:c.id}); });
+      url = f.has_more ? f.next_page : null;
+    }
+    if (j?.data) { cat = {t:Date.now(), names:j.data, flavors}; idb.set('mtgNames', cat); }
   }
   if (!cat) { mtgState = 'failed'; dataMsg(); return; }
   const entries = [];
@@ -418,6 +445,7 @@ async function loadMtg(){
     entries.push({key:norm(n), label:n});
     if (n.includes(' // ')) entries.push({key:norm(n.split(' // ')[0]), label:n});
   }
+  for (const x of cat.flavors || []) entries.push({key:norm(x.f), label:x.n, fid:x.id, alias:x.f});
   mtgIx = buildIndex(entries); mtgState = 'ready'; dataMsg();
 }
 async function mtgByName(name, fuzzy){
@@ -484,8 +512,15 @@ function dataMsg(){
 let dataNote = '';
 
 /* resolve a matched name to a full card */
-async function cardFor(game, label){
-  if (game === 'mtg') return mtgByName(label);
+async function mtgById(id){
+  if (mtgCache.has('#' + id)) return mtgCache.get('#' + id);
+  const j = await api('https://api.scryfall.com/cards/' + encodeURIComponent(id));
+  const card = j?.object === 'card' ? fromScryfall(j) : null;
+  if (card) mtgCache.set('#' + id, card);
+  return card;
+}
+async function cardFor(game, label, fid){
+  if (game === 'mtg') return fid ? mtgById(fid) : mtgByName(label);
   return lorNewest(label);
 }
 
@@ -725,7 +760,7 @@ async function suggest(){
   if (t.length < 2) { sugList = []; sug.hidden = true; return; }
   let list;
   if (opts.game === 'mtg') {
-    if (mtgIx) list = searchIndex(mtgIx, t, 12).map(e => ({name:e.label, guess:e.guess}));
+    if (mtgIx) list = searchIndex(mtgIx, t, 12).map(e => ({name:e.label, guess:e.guess, fid:e.fid, alias:e.alias}));
     else { const j = await api('https://api.scryfall.com/cards/autocomplete?q=' + encodeURIComponent(t)); list = (j?.data || []).slice(0, 12).map(name => ({name})); }
   } else {
     if (!lorIx) { sug.hidden = false; sug.innerHTML = '<div class="msg">The Lorcana card list is still downloading…</div>'; return; }
@@ -735,7 +770,7 @@ async function suggest(){
   sugList = list; sug.hidden = false;
   if (!list.length) { sug.innerHTML = '<div class="msg">No cards match "' + esc(t) + '".</div>'; return; }
   sug.innerHTML = list.map((s, i) => `<button type="button" data-i="${i}">${s.card ? `<img src="${esc(s.card.img)}" alt="">` : '<span class="plus">+</span>'}
-    <span><div class="n">${s.guess ? 'Did you mean ' : ''}${esc(s.name)}${s.guess ? '?' : ''}</div>${s.card ? `<div class="s">${esc(s.card.setName)}</div>` : ''}</span>
+    <span><div class="n">${s.guess ? 'Did you mean ' : ''}${esc(s.alias || s.name)}${s.guess ? '?' : ''}</div>${s.alias ? `<div class="s">Printed name of ${esc(s.name)}</div>` : s.card ? `<div class="s">${esc(s.card.setName)}</div>` : ''}</span>
     <span class="p">${s.card ? money(s.card.price) : ''}</span></button>`).join('');
 }
 sug.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
@@ -743,10 +778,10 @@ sug.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const s = sugList[+b.dataset.i]; if (!s) return;
   q.value = ''; sug.hidden = true; sugList = []; q.focus();
-  addPicked(s.name, s.card);
+  addPicked(s.name, s.card, s.fid);
 });
-async function addPicked(name, card){
-  if (!card) { toast('Adding ' + name + '…'); card = await cardFor(opts.game, name); }
+async function addPicked(name, card, fid){
+  if (!card) { toast('Adding ' + name + '…'); card = await cardFor(opts.game, name, fid); }
   if (!card) return toast('Couldn\'t load ' + name + '. Check your connection.');
   const it = addCard(card);
   const p = pileFor(it);
@@ -759,7 +794,7 @@ q.addEventListener('keydown', async e => {
   clearTimeout(sugTimer);
   if (!sugList.length) await suggest();
   const first = sugList[0];
-  if (first) { q.value = ''; sug.hidden = true; sugList = []; return addPicked(first.name, first.card); }
+  if (first) { q.value = ''; sug.hidden = true; sugList = []; return addPicked(first.name, first.card, first.fid); }
   toast('No match for "' + t + '". Fix the spelling.');
 });
 
@@ -905,8 +940,9 @@ function scanned(card){
   showPile(it);
   status('Added <b>' + esc(it.name) + '</b>' + (it.qty > 1 ? ' (now ' + it.qty + ')' : '') + (it.price ? ' · ' + money(unitPrice(it)) : '') + '. Next card.');
 }
-async function confirmName(label, forced){
-  const card = await cardFor(opts.game, label);
+async function confirmName(e, forced){
+  const label = e.label;
+  const card = await cardFor(opts.game, label, e.fid);
   if (!card) { status('Found "' + esc(label) + '" but couldn\'t load it. Check your connection.'); return; }
   if (paused && !forced || opts.mode !== 'scan' || opts.tab !== 'scan') return;
   if (!forced && lastAdded === card.name) { status('<b>' + esc(card.name) + '</b> added. Swap to the next card, or tap Scan now for another copy.'); return; }
@@ -934,7 +970,7 @@ async function scanOnce(){
     if (!forceScan) {
       const b = forceBest; forceBest = null;
       if (b?.ambiguous) return pickVersion(b.ambiguous);
-      if (b && b.sim >= .6) return confirmName(b.e.label, true);
+      if (b && b.sim >= .6) return confirmName(b.e, true);
       status('Couldn\'t read a name. Move closer, tilt away from glare, or use Type names.');
     }
     return;
@@ -946,7 +982,7 @@ async function scanOnce(){
   const agree = reads.filter(r => r.label === m.e.label).length;
   if (lastAdded && m.e.label === lastAdded) { status('<b>' + esc(lastAdded) + '</b> added. Swap to the next card, or tap Scan now for another copy.'); return; }
   status('Reading <b>' + esc(m.e.label) + '</b>…');
-  if (m.sim >= .92 || agree >= 2) { reads = []; await confirmName(m.e.label, false); }
+  if (m.sim >= .92 || agree >= 2) { reads = []; await confirmName(m.e, false); }
 }
 async function loop(){
   while (camOn) {
@@ -1265,13 +1301,15 @@ function renderDecks(){
   let h = `<div class="card"><h3>Your best Commander decks</h3>
     <p>Every legendary creature in your collection is scored by how good a 100-card deck your other cards make for it: card quality (how often each card is played in Commander), ramp, card draw, removal, board wipes, and how well the cards match what the commander does.</p>
     <label class="line" style="display:flex;justify-content:space-between;gap:12px;margin-top:10px"><span>Don't reuse cards already in saved decks</span><input type="checkbox" id="optReserve" ${opts.reserve ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--mint)"></label>
-    <div class="btns"><button id="askClaude">Copy my pool for Claude</button></div>
-    <p class="note">For a deeper build, copy your pool and paste it into a chat with Claude.</p></div>`;
+    </div>
+    <div class="card"><h3>Work with Claude</h3>
+    <p>Send your whole collection to your Claude project, and bring Claude's decks back here to save them and get a pull list.</p>
+    <div class="btns"><button class="pri" id="sendPool">Send my pool to Claude</button><button id="importDeck">Import a deck from Claude</button></div></div>`;
   if (missing) h += `<p class="note">Loading details for ${missing} cards…</p>`;
   if (decks.length) {
     h += '<h3 style="margin-top:18px">Saved decks</h3>';
     h += decks.map((d, i) => { const c = items.find(x => x.name === d.cmdr && x.game === 'mtg');
-      return `<button class="cmd" data-saved="${i}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${1 + d.cards.length + Object.values(d.basics).reduce((a, b) => a + b, 0)} cards</div></span><span class="score">${d.score}</span></button>`; }).join('');
+      return `<button class="cmd" data-saved="${i}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${1 + d.cards.length + Object.values(d.basics).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => n !== d.cmdr).length} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
   }
   h += '<h3 style="margin-top:18px">Commanders in your collection</h3>';
   if (!mtgCount) h += '<p class="empty">Scan some Magic cards first.</p>';
@@ -1285,7 +1323,8 @@ function renderDecks(){
 $('deckArea').addEventListener('change', e => { if (e.target.id === 'optReserve') { opts.reserve = e.target.checked; saveOpts(); decksDirty = true; renderDecks(); } });
 $('deckArea').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'askClaude') return copyPoolForClaude();
+  if (b.id === 'sendPool') return openSendPool();
+  if (b.id === 'importDeck') return openSheet('importSheet');
   if (b.dataset.c != null) { deckView = cmdCache[+b.dataset.c].d; renderDecks(); $('deckArea').scrollTop = 0; return; }
   if (b.dataset.saved != null) { deckView = decks[+b.dataset.saved]; renderDecks(); $('deckArea').scrollTop = 0; return; }
   const a = b.dataset.a;
@@ -1307,7 +1346,7 @@ function renderDeck(){
   const d = deckView, cmdr = findCard(d.cmdr);
   const cards = d.cards.map((x, i) => ({x, i, c:findCard(x.name)})).filter(y => y.c);
   const nBasics = Object.values(d.basics).reduce((a, b) => a + b, 0);
-  const total = 1 + cards.length + nBasics;
+  const total = 1 + cards.length + nBasics + (d.missing || []).filter(n => n !== d.cmdr).length;
   const spells = cards.filter(y => !info(y.c).land);
   const curve = Array(8).fill(0); spells.forEach(y => curve[Math.min(7, Math.floor(y.c.meta.cmc || 0))]++);
   const maxC = Math.max(1, ...curve);
@@ -1317,7 +1356,7 @@ function renderDeck(){
   let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All commanders</button></div>
     <div class="dhead"><img src="${esc(cmdr?.imgL || cmdr?.img || '')}" alt="">
       <div><h2 style="font-size:28px">${esc(d.title)}</h2>
-        <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} Deck score <b style="color:var(--gold)">${d.score}</b></div>
+        <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} ${d.score == null ? 'From Claude' : 'Deck score <b style="color:var(--gold)">' + d.score + '</b>'}</div>
         ${d.themes?.length || d.tribes?.length ? `<p class="note">Plays around: ${esc([...(d.tribes || []).map(t => cap(t) + ' creatures'), ...(d.themes || [])].join(', '))}</p>` : ''}
         <div class="stats"><div><b>${total}</b>cards</div><div><b>${avg}</b>avg mana value</div><div><b>${money(value)}</b>value</div></div>
       </div></div>
@@ -1328,7 +1367,8 @@ function renderDeck(){
       ${d.id ? '<button data-a="unsave" style="color:var(--red)">Delete deck</button>' : '<button class="pri" data-a="save">Save deck</button>'}
       <button data-a="copy">Copy deck list</button><button data-a="pull">Pull list</button><button data-a="rebuild">Rebuild</button>
     </div>
-    <p class="note">Tap any card to swap it for another card from your collection.</p>`;
+    <p class="note">Tap any card to swap it for another card from your collection.</p>
+    ${d.missing?.length ? `<div class="warn"><b>Not in your collection (${d.missing.length})</b><div class="oracle" style="margin-top:4px">${d.missing.map(esc).join('\n')}</div><p class="note">Scan these if you own them, or treat this as a shopping list. Copy deck list includes them.</p></div>` : ''}`;
   for (const s of secs) {
     const list = cards.filter(y => y.x.sec === s).sort((a, b) => (a.c.meta.cmc || 0) - (b.c.meta.cmc || 0) || a.c.name.localeCompare(b.c.name));
     if (!list.length && s !== 'Lands') continue;
@@ -1341,7 +1381,7 @@ function renderDeck(){
   $('deckArea').innerHTML = h;
 }
 function deckText(d){
-  const lines = ['1 ' + d.cmdr, ...d.cards.map(x => '1 ' + x.name), ...Object.entries(d.basics).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + BASIC_NAME[k])];
+  const lines = ['1 ' + d.cmdr, ...d.cards.map(x => '1 ' + x.name), ...(d.missing || []).filter(n => n !== d.cmdr).map(n => '1 ' + n), ...Object.entries(d.basics).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + BASIC_NAME[k])];
   return lines.join('\n');
 }
 let pullText = '';
@@ -1384,13 +1424,115 @@ $('swapBody').addEventListener('click', e => {
     closeSheet('swapSheet'); deckChanged();
   }
 });
-async function copyPoolForClaude(){
-  const pool = new Map();
-  items.filter(x => x.game === 'mtg' && x.meta).forEach(c => { const e = pool.get(c.name); if (e) e.qty += c.qty; else pool.set(c.name, {c, qty:c.qty}); });
-  const lines = [...pool.values()].sort((a, b) => a.c.name.localeCompare(b.c.name)).map(({c, qty}) => `${qty} ${c.name} | ${c.meta.type} | MV ${c.meta.cmc} | ${(c.meta.ci || []).join('') || 'C'}`);
-  const txt = `Here is my Magic: The Gathering card pool (quantity, name, type, mana value, color identity). Using only these cards plus basic lands, which commanders here make the strongest Commander decks? Build the best one as a full 100-card list and explain the game plan.\n\n` + lines.join('\n');
-  try { await navigator.clipboard.writeText(txt); toast('Copied ' + lines.length + ' cards. Paste into Claude.'); } catch { toast('Copy was blocked'); }
+/* =====================================================================
+   Claude bridge: pool file out, deck lists in
+   ===================================================================== */
+const POOL_FILE = 'MTG_Card_Pool.json';
+const CATS = [['CREATURES', /Creature/], ['PLANESWALKERS', /Planeswalker/], ['BATTLES', /Battle/], ['INSTANTS', /Instant/], ['SORCERIES', /Sorcery/],
+  ['ARTIFACTS', /Artifact/], ['ENCHANTMENTS', /Enchantment/], ['LANDS-BASIC', /Basic.*Land/], ['LANDS-NONBASIC', /Land/]];
+function poolJSON(){
+  const by = new Map();
+  for (const c of items) {
+    if (c.game !== 'mtg' || !c.meta) continue;
+    let e = by.get(c.name);
+    if (!e) { e = {c, qty:0, printings:[]}; by.set(c.name, e); }
+    e.qty += c.qty;
+    e.printings.push(Object.assign({set:c.set, number:c.num, qty:c.qty, location:c.loc || 'Unsorted'}, c.foil ? {foil:true} : {}, c.flavor ? {printed_as:c.flavor} : {}, {scryfall_id:c.id}));
+  }
+  const deckUse = name => decks.filter(d => d.cmdr === name || d.cards.some(x => x.name === name)).map(d => d.title);
+  const categories = {};
+  CATS.forEach(([k]) => categories[k] = []); categories.OTHER = [];
+  const sorted = [...by.values()].sort((a, b) => a.c.name.localeCompare(b.c.name));
+  for (const {c, qty, printings} of sorted) {
+    const m = c.meta, ft = front(m.type);
+    const cat = (CATS.find(([, re]) => re.test(ft)) || ['OTHER'])[0];
+    const rec = {name:c.name, qty, type:m.type, mana:m.mana || '', mv:m.cmc, ci:(m.ci || []).join('') || 'C'};
+    if (m.pt) rec.pt = m.pt;
+    if (canCommand(c)) rec.can_be_commander = true;
+    if (m.legal === false) rec.commander_legal = false;
+    rec.oracle = (m.oracle || '').replace(/\n/g, ' / ');
+    const used = deckUse(c.name); if (used.length) rec.in_decks = used;
+    rec.price_usd = +(c.price || 0).toFixed(2);
+    rec.printings = printings;
+    categories[cat].push(rec);
+  }
+  if (!categories.OTHER.length) delete categories.OTHER;
+  const n = sorted.reduce((t, e) => t + e.qty, 0);
+  return {meta:{source:'Card Scanner app (Scryfall data)', exported:new Date().toISOString().slice(0, 10), cards_total:n, unique_cards:sorted.length,
+      value_usd:+items.filter(x => x.game === 'mtg').reduce((t, x) => t + unitPrice(x) * x.qty, 0).toFixed(2),
+      notes:'Whole collection. qty = copies owned. printings = owned printings with storage location; printed_as = alternate printed name (e.g. Secret Lair). in_decks = decks saved in the scanner that use the card. Oracle text from Scryfall at scan time.'},
+    saved_decks:decks.map(d => ({name:d.title, commander:d.cmdr, cards:d.cards.map(x => x.name), basics:Object.fromEntries(Object.entries(d.basics).filter(([, v]) => v).map(([k, v]) => [BASIC_NAME[k], v])), missing:d.missing || []})),
+    categories};
 }
+function openSendPool(){
+  const n = items.filter(x => x.game === 'mtg').reduce((t, x) => t + x.qty, 0);
+  $('sendNote').textContent = n + ' Magic cards will go into ' + POOL_FILE + '.';
+  openSheet('sendSheet');
+}
+$('sendShare').onclick = async () => {
+  const f = new File([JSON.stringify(poolJSON())], POOL_FILE, {type:'application/json'});
+  try {
+    if (navigator.canShare?.({files:[f]})) { await navigator.share({files:[f], title:'My Magic card pool'}); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  download(POOL_FILE, JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + POOL_FILE);
+};
+$('sendSave').onclick = () => { download(POOL_FILE, JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + POOL_FILE); };
+$('sendCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(poolJSON())); toast('Pool copied. Paste it into your Claude project chat.'); } catch { toast('Copy was blocked'); } };
+
+/* Import a deck list. Accepts "1 Card Name" lines, "1x Card", set codes "(SET) 123", *F* / *CMDR* markers,
+   section headers like "Commander", and a "Deck: name" line. */
+const BASIC_KEY = {plains:'W', island:'U', swamp:'B', mountain:'R', forest:'G', wastes:'C'};
+function parseDeck(text){
+  let name = '', cmdrName = '', section = '';
+  const cards = [];
+  for (let raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^[\s*\-•]+/, '').replace(/\*\*/g, '').trim();
+    if (!line || line.startsWith('```')) continue;
+    let m = line.match(/^(deck|deck name|name)\s*:\s*(.+)$/i); if (m) { name = m[2].trim(); continue; }
+    m = line.match(/^commander\s*:\s*(?:1x?\s+)?(.+)$/i); if (m) { cmdrName = m[1].replace(/\s*\(.*$/, '').trim(); continue; }
+    m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
+    if (!m) { section = line.replace(/[:#()\d]/g, '').trim().toLowerCase(); continue; }
+    let qty = +m[1], nm = m[2];
+    const isCmdr = /\*CMDR\*/i.test(nm) || /^commander/.test(section);
+    nm = nm.replace(/\s+[—–|]\s+.*$/, '').replace(/\s+-\s+(ramp|draw|removal|wipe|win|protection|tutor|land)\b.*$/i, '').replace(/\*[A-Z]+\*/gi, '').replace(/\s+\([A-Za-z0-9]{2,6}\)\s*[\w★-]*\s*$/, '').replace(/\s+\[[^\]]*\]\s*$/, '').trim();
+    if (isCmdr && !cmdrName) { cmdrName = nm; continue; }
+    cards.push({qty, name:nm});
+  }
+  return {name, cmdrName, cards};
+}
+function findOwned(nm){
+  const k = norm(nm);
+  return items.find(x => x.game === 'mtg' && (norm(x.name) === k || norm(x.name.split(' // ')[0]) === k || (x.flavor && norm(x.flavor) === k)));
+}
+function doImport(){
+  const p = parseDeck($('importText').value);
+  if (!p.cards.length && !p.cmdrName) { toast('No card lines found. Paste lines like "1 Sol Ring".'); return; }
+  let cmdr = p.cmdrName ? findOwned(p.cmdrName) : null;
+  const list = [];
+  for (const c of p.cards) {
+    const bk = BASIC_KEY[norm(c.name).replace(/^snow covered /, '')];
+    if (bk) { list.push({basic:bk, qty:c.qty}); continue; }
+    list.push({name:c.name, qty:c.qty, owned:findOwned(c.name)});
+  }
+  if (!cmdr && !p.cmdrName) { const i = list.findIndex(x => x.owned && canCommand(x.owned)); if (i >= 0) { cmdr = list[i].owned; list.splice(i, 1); } }
+  const basics = {}, cards = [], missing = [];
+  if (p.cmdrName && !cmdr) missing.push(p.cmdrName);
+  for (const x of list) {
+    if (x.basic) { basics[x.basic] = (basics[x.basic] || 0) + x.qty; continue; }
+    if (!x.owned) { missing.push(x.name); continue; }
+    if (cmdr && x.owned.name === cmdr.name) continue;
+    const i = info(x.owned), r = ['ramp', 'removal', 'wipe', 'draw'].find(k => i.roles.has(k));
+    cards.push({name:x.owned.name, sec:i.land ? 'Lands' : r ? ROLE_NAMES[r] : i.creature ? 'Creatures' : 'Other spells'});
+  }
+  const cmdrLabel = cmdr ? cmdr.name : (p.cmdrName || 'Unknown commander');
+  const d = {id:'d' + Date.now(), title:p.name || cmdrLabel, cmdr:cmdrLabel, cards, basics, score:null, warn:[], themes:[], tribes:[], fromClaude:true, missing};
+  decks.push(d); saveDecks(); decksDirty = true;
+  closeSheet('importSheet'); $('importText').value = '';
+  deckView = d; setTab('decks');
+  toast('Imported ' + (1 + cards.length + Object.values(basics).reduce((a, b) => a + b, 0)) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
+}
+$('importGo').onclick = doImport;
+$('importPaste').onclick = async () => { try { $('importText').value = await navigator.clipboard.readText(); } catch { toast('Tap the box and paste instead'); $('importText').focus(); } };
 
 /* =====================================================================
    Menu: export, backup, prices, settings
@@ -1444,12 +1586,12 @@ let backfilling = false;
 async function backfill(all){
   if (backfilling) return; backfilling = true;
   try {
-    const mt = items.filter(x => x.game === 'mtg' && (all || !x.meta));
+    const mt = items.filter(x => x.game === 'mtg' && (all || x.meta?.v !== 2));
     for (let i = 0; i < mt.length; i += 75) {
       const chunk = mt.slice(i, i + 75);
       const j = await api('https://api.scryfall.com/cards/collection', {identifiers:chunk.map(x => ({id:x.id}))});
       const byId = new Map((j?.data || []).map(c => [c.id, fromScryfall(c)]));
-      chunk.forEach(x => { const c = byId.get(x.id); if (c) Object.assign(x, {name:c.name, set:c.set, setName:c.setName, num:c.num, meta:c.meta, price:c.price, priceFoil:c.priceFoil, imgL:c.imgL, prints:c.prints, img:c.img || x.img}); });
+      chunk.forEach(x => { const c = byId.get(x.id); if (c) Object.assign(x, {name:c.name, set:c.set, setName:c.setName, num:c.num, flavor:c.flavor, meta:c.meta, price:c.price, priceFoil:c.priceFoil, imgL:c.imgL, prints:c.prints, img:c.img || x.img}); });
     }
     if (all && items.some(x => x.game === 'lor')) {
       await loadLor(true);
@@ -1508,7 +1650,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveI
   setTab(opts.tab || 'scan');
   initOCR();
   try { navigator.storage?.persist?.(); } catch {}
-  if (items.some(x => x.game === 'mtg' && !x.meta)) backfill();
+  if (items.some(x => x.game === 'mtg' && x.meta?.v !== 2)) backfill();
 })();
 }
 </script>
