@@ -9,7 +9,8 @@
 <meta name="theme-color" content="#0f1412">
 <title>Card Scanner</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1412'/%3E%3Crect x='17' y='9' width='30' height='44' rx='4' fill='none' stroke='%23e9c46a' stroke-width='4'/%3E%3Crect x='12' y='18' width='40' height='6' fill='%2338d9a9'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230f1412'/%3E%3Crect x='17' y='9' width='30' height='44' rx='4' fill='none' stroke='%23e9c46a' stroke-width='4'/%3E%3Crect x='12' y='18' width='40' height='6' fill='%2338d9a9'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -131,6 +132,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .oracle{font-size:14px;line-height:1.45;white-space:pre-line;margin-top:8px;color:var(--ink)}
 .qtyrow{display:flex;align-items:center;gap:8px;margin-top:10px}
 .qtyrow button{width:44px;padding:0}
+.row.picked{background:rgba(56,217,169,.14)}
+.ck{width:30px;height:30px;border:2px solid var(--dim);border-radius:8px;display:grid;place-items:center;font-weight:700;color:transparent}
+.picked .ck{background:var(--mint);border-color:var(--mint);color:#06281d}
+.selbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.selbar b{flex:1 1 100%;font-size:14px}
+.selbar button{flex:1 1 auto;min-height:40px;font-size:14px;padding:0 10px}
 .dk{color:var(--mint);font-weight:600}
 .dkrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .dkrow span{flex:1}
@@ -155,6 +162,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .warn{background:rgba(255,107,91,.1);border:1px solid rgba(255,107,91,.35);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px}
 .warn li{margin:2px 0}
 .why{font-size:12px;color:var(--mint)}
+@media(min-width:820px){body{max-width:760px;margin:0 auto;border-inline:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){.row.new,.pile.new{animation:none}}
 </style>
 </head>
@@ -226,9 +234,19 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <div class="sum">
     <span class="big" id="cTotal">$0.00</span>
     <span class="dim" id="cCount">0 cards</span>
+    <button id="selBtn">Select</button>
     <button id="bulkMove">Move these…</button>
   </div>
   <div class="scroll" id="collList"></div>
+  <div class="selbar" id="selBar" hidden>
+    <b id="selCount">Tap cards to select them</b>
+    <button id="selAll">Select all shown</button>
+    <button id="selBox">Move to a box</button>
+    <button id="selDeck">Add to a deck</button>
+    <button id="selOut">Take out of decks</button>
+    <button id="selDel" style="color:var(--red)">Remove</button>
+    <button id="selDone" class="pri">Done</button>
+  </div>
 </section>
 
 <!-- ============ DECKS ============ -->
@@ -257,13 +275,14 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   <input type="file" id="csvFile" accept=".csv,.txt,text/csv,text/plain" hidden>
   <p class="note" id="backupAge"></p>
+  <p class="note" id="offNote"></p>
   <p class="note">Import a CSV adds Magic cards from a ManaBox, Moxfield or Archidekt export to the place shown under "Storing in". Your collection lives in this browser on this phone. Save a backup now and then (and before clearing browser data). The text list uses the "1 Name (SET) 123" format that Moxfield, Archidekt and ManaBox import.</p>
   <h3 style="margin-top:18px">Scanning</h3>
   <label class="line">Sound on each add <input type="checkbox" id="optSound"></label>
   <label class="line">Vibrate on each add (Android) <input type="checkbox" id="optBuzz"></label>
   <label class="line">Count the same card again after a swap <input type="checkbox" id="optRepeat"></label>
   <label class="line">New cards are foil <input type="checkbox" id="optFoil"></label>
-  <label class="line">Read the set code to find the exact printing (Magic, a little slower) <input type="checkbox" id="optExact"></label>
+  <label class="line">Read the set code to find the exact printing <input type="checkbox" id="optExact"></label>
   <button class="opt" id="camSw" hidden style="margin-top:8px"><span>Switch camera lens</span><span id="camName"></span></button>
   <div class="btns">
     <button id="clear" style="color:var(--red)">Clear this game's collection</button>
@@ -486,7 +505,7 @@ async function mtgByName(name, fuzzy){
 let lorIx = null, lorNameIx = null, lorState = 'idle', lorByLabel = new Map(), lorById = new Map(), lorVersions = new Map(), lorProgress = '';
 const lorLabel = e => e.version ? e.name + ' - ' + e.version : e.name;
 function fromLor(e){
-  return {game:'lor', id:e.id, name:lorLabel(e), set:e.set, setName:e.setName, num:e.num, img:e.img, imgL:e.imgL,
+  return {game:'lor', id:e.id, name:lorLabel(e), set:e.set, setName:e.setName, num:e.num, rel:e.rel || '', img:e.img, imgL:e.imgL,
     price:+e.usd || 0, priceFoil:+e.foil || 0,
     meta:{ink:e.ink || '', inks:e.inks || [], cost:e.cost ?? 0, type:e.type || '', rarity:e.rarity || '', inkwell:!!e.inkwell, oracle:e.text || '', classes:e.classes || []}};
 }
@@ -541,6 +560,11 @@ async function mtgById(id){
   const card = j?.object === 'card' ? fromScryfall(j) : null;
   if (card) mtgCache.set('#' + id, card);
   return card;
+}
+/* no connection: file the card by name now and fill in set, price and rules text later */
+function pendingCard(game, label, fid){
+  if (game !== 'mtg' || navigator.onLine !== false) return null;
+  return {game:'mtg', id:'pending:' + (fid || label), name:label, set:'', setName:'Details pending', num:'', img:'', imgL:'', price:0, priceFoil:0, pending:fid || true};
 }
 async function cardFor(game, label, fid){
   if (game === 'mtg') return fid ? mtgById(fid) : mtgByName(label);
@@ -612,13 +636,16 @@ const mtgColorKey = c => /\bLand\b/.test(front(c.meta?.type)) ? 'L' : (c.meta?.c
 const MTG_TYPES = ['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment'];
 const LOR_TYPES = ['Character','Action','Song','Item','Location'];
 const valueTier = p => p >= 10 ? '$10 and up' : p >= 2 ? '$2 to $10' : p >= .5 ? '50¢ to $2' : 'Bulk (under 50¢)';
-const deckOf = c => decks.find(d => d.cmdr === c.name || d.cards.some(x => x.name === c.name))?.title;
+/* a deck's commander, plus its partner or Background when it has one */
+const heads = d => d.partner ? [d.cmdr, d.partner] : [d.cmdr];
+const deckCI = d => new Set(heads(d).flatMap(n => findCard(n)?.meta?.ci || []));
+const deckOf = c => decks.find(d => heads(d).includes(c.name) || d.cards.some(x => x.name === c.name))?.title;
 /* ---- Decks and physical copies ----
    A deck lists card names. Each deck that lists a card claims one physical copy of it:
    first a copy stored in a place named after the deck ("Sidar deck"), then any other free copy.
    Every collection row can therefore say which deck its copies are in and how many are free. */
-const deckSize = d => 1 + d.cards.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => n !== d.cmdr).length;
-const decksWith = name => decks.filter(d => d.cmdr === name || d.cards.some(x => x.name === name));
+const deckSize = d => heads(d).length + d.cards.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => !heads(d).includes(n)).length;
+const decksWith = name => decks.filter(d => heads(d).includes(name) || d.cards.some(x => x.name === name));
 const ownedQty = name => items.reduce((t, x) => t + (x.game === 'mtg' && x.name === name ? x.qty : 0), 0);
 function secOf(card){
   const i = info(card), r = ['ramp', 'removal', 'wipe', 'draw'].find(k => i.roles.has(k));
@@ -633,12 +660,13 @@ function locMatches(loc, d){
 function reconcileDecks(){
   let ch = false;
   for (const d of decks) {
-    if (!findCard(d.cmdr)) { const o = findOwned(d.cmdr); if (o) { d.missing = (d.missing || []).filter(n => n !== d.cmdr); d.cmdr = o.name; ch = true; } }
+    if (!findCard(d.cmdr)) { const o = findOwned(d.cmdr); if (o) { d.missing = (d.missing || []).filter(n => !heads(d).includes(n)); d.cmdr = o.name; ch = true; } }
+    if (d.partner && !findCard(d.partner)) { const o = findOwned(d.partner); if (o) { d.missing = (d.missing || []).filter(n => n !== d.partner); d.partner = o.name; ch = true; } }
     for (const n of [...(d.missing || [])]) {
-      if (n === d.cmdr) { if (findCard(d.cmdr)) { d.missing = d.missing.filter(m => m !== n); ch = true; } continue; }
+      if (heads(d).includes(n)) { if (findCard(n)) { d.missing = d.missing.filter(m => m !== n); ch = true; } continue; }
       const o = findOwned(n); if (!o) continue;
       d.missing = d.missing.filter(m => m !== n);
-      if (o.name !== d.cmdr && !d.cards.some(x => x.name === o.name)) d.cards.push({name:o.name, sec:secOf(o)});
+      if (!heads(d).includes(o.name) && !d.cards.some(x => x.name === o.name)) d.cards.push({name:o.name, sec:secOf(o)});
       ch = true;
     }
     const gone = d.cards.filter(x => !findCard(x.name));
@@ -652,7 +680,7 @@ function allocations(){
   const byRow = new Map(), byDeck = new Map(), short = new Map(), rows = new Map();
   for (const it of items) if (it.game === 'mtg') { let a = rows.get(it.name); if (!a) rows.set(it.name, a = []); a.push({it, free:it.qty}); }
   const want = [];
-  for (const d of decks) { byDeck.set(d, new Map()); for (const n of [d.cmdr, ...d.cards.map(x => x.name)]) want.push({d, n}); }
+  for (const d of decks) { byDeck.set(d, new Map()); for (const n of [...heads(d), ...d.cards.map(x => x.name)]) want.push({d, n}); }
   const give = (w, r) => { r.free--; let a = byRow.get(r.it); if (!a) byRow.set(r.it, a = []); a.push(w.d); byDeck.get(w.d).set(w.n, r.it); w.done = true; };
   for (const w of want) { const r = (rows.get(w.n) || []).find(r => r.free > 0 && locMatches(r.it.loc, w.d)); if (r) give(w, r); }
   for (const w of want) {
@@ -664,7 +692,7 @@ function allocations(){
 }
 const copyFor = (d, name) => allocations().byDeck.get(d)?.get(name) || findCard(name);
 function deckAdd(d, card){
-  if (d.cmdr === card.name || d.cards.some(x => x.name === card.name)) return;
+  if (heads(d).includes(card.name) || d.cards.some(x => x.name === card.name)) return;
   d.cards.push({name:card.name, sec:secOf(card)});
   d.missing = (d.missing || []).filter(n => norm(n) !== norm(card.name));
 }
@@ -676,35 +704,45 @@ const sizeNote = d => d.title + ': ' + deckSize(d) + ' cards';
 /* choose a deck to send a card to */
 let pick = null;
 function openDeckPick(p){
-  pick = p; const c = p.card;
+  pick = p; p.fits = new Map();
+  const seen = new Set();
+  p.cards = (p.cards || [p.card]).filter(c => c.game === 'mtg' && !seen.has(c.name) && seen.add(c.name));
+  const n = p.cards.length, one = n === 1 ? p.cards[0] : null;
   const rows = decks.filter(d => d !== p.from).map(d => {
-    const cm = findCard(d.cmdr), CI = new Set(cm?.meta?.ci || []);
-    const has = d.cmdr === c.name || d.cards.some(x => x.name === c.name);
-    const bad = cm && !(c.meta?.ci || []).every(k => CI.has(k));
-    const note = has ? 'Already in this deck' : bad ? 'Outside its colors' : deckSize(d) + ' cards';
-    return `<button class="opt" data-d="${esc(d.id)}" ${has || bad ? 'disabled' : ''}><span>${cm ? pipsHTML(cm) + ' ' : ''}${esc(d.title)}</span><span>${note}</span></button>`;
+    const cm = findCard(d.cmdr), CI = deckCI(d);
+    const has = c => heads(d).includes(c.name) || d.cards.some(x => x.name === c.name);
+    const bad = c => cm && !(c.meta?.ci || []).every(k => CI.has(k));
+    const fits = p.cards.filter(c => !has(c) && !bad(c) && !isBasicLand(c));
+    p.fits.set(d.id, fits);
+    const note = one ? (has(one) ? 'Already in this deck' : bad(one) ? 'Outside its colors' : deckSize(d) + ' cards') : fits.length + ' of ' + n + ' fit · ' + deckSize(d) + ' cards';
+    return `<button class="opt" data-d="${esc(d.id)}" ${fits.length ? '' : 'disabled'}><span>${cm ? pipsHTML(cm) + ' ' : ''}${esc(d.title)}</span><span>${note}</span></button>`;
   }).join('');
-  $('deckPickBody').innerHTML = `<h3>${p.from ? 'Move' : 'Add'} ${esc(c.name)} ${p.from ? 'from ' + esc(p.from.title) + ' to…' : 'to…'}</h3>` +
+  $('deckPickBody').innerHTML = `<h3>${p.from ? 'Move' : 'Add'} ${one ? esc(one.name) : n + ' cards'} ${p.from ? 'from ' + esc(p.from.title) + ' to…' : 'to…'}</h3>` +
     (rows || '<p class="note">There is no other saved deck yet. Save or import one in the Decks tab.</p>') +
     (p.from ? '<button class="opt" data-d="-"><span>Back to the pool (no deck)</span><span></span></button>' : '') +
-    (c.meta?.legal === false ? '<p class="note err">This card is banned in Commander.</p>' : '') +
+    (one?.meta?.legal === false ? '<p class="note err">This card is banned in Commander.</p>' : '') +
+    (one ? '' : '<p class="note">Cards outside a deck\'s colors, cards already in it and basic lands are skipped.</p>') +
     '<div class="btns"><button data-close>Cancel</button></div>';
   closeSheet('cardSheet'); closeSheet('swapSheet'); openSheet('deckPickSheet');
 }
 $('deckPickBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-d]'); if (!b || !pick) return;
-  const d = decks.find(x => x.id === b.dataset.d), c = pick.card, from = pick.from;
-  if (from) deckRemove(from, c.name);
-  if (d) deckAdd(d, c);
+  const d = decks.find(x => x.id === b.dataset.d), from = pick.from, cards = pick.cards;
+  const moved = d ? pick.fits.get(d.id) : cards;
+  if (from) moved.forEach(c => deckRemove(from, c.name));
+  if (d) moved.forEach(c => deckAdd(d, c));
   closeSheet('deckPickSheet'); pick = null;
-  const own = ownedQty(c.name), used = decksWith(c.name).length;
-  afterDeckMove((from ? (d ? 'Moved to ' + d.title : 'Back in the pool') : 'Added to ' + d.title) + '. ' + [from, d].filter(Boolean).map(sizeNote).join(', ') + (used > own ? '. ' + used + ' decks now share ' + own + ' cop' + (own === 1 ? 'y' : 'ies') : ''));
+  const shared = moved.filter(c => decksWith(c.name).length > ownedQty(c.name)).length;
+  const what = moved.length === 1 ? '' : moved.length + ' cards ';
+  afterDeckMove((from ? (d ? 'Moved ' + what + 'to ' + d.title : 'Back in the pool') : 'Added ' + what + 'to ' + d.title) + (cards.length > moved.length ? ' (' + (cards.length - moved.length) + ' skipped)' : '') + '. ' +
+    [from, d].filter(Boolean).map(sizeNote).join(', ') + (shared ? '. ' + shared + (shared === 1 ? ' card is' : ' cards are') + ' now shared between decks' : ''));
+  if (selMode) setSel(false);
 });
 function deckSectionHTML(it){
   if (it.game !== 'mtg' || !decks.length || isBasicLand(it)) return '';
   const inD = decksWith(it.name), own = ownedQty(it.name), free = own - inD.length;
   let h = '<h4>Decks</h4>';
-  h += inD.map(d => d.cmdr === it.name ? `<p class="note">Commander of <b>${esc(d.title)}</b></p>` :
+  h += inD.map(d => heads(d).includes(it.name) ? `<p class="note">Commander of <b>${esc(d.title)}</b></p>` :
     `<div class="dkrow"><span>In <b class="dk">${esc(d.title)}</b></span><button data-a="dmove" data-d="${esc(d.id)}">Move</button><button data-a="dout" data-d="${esc(d.id)}">Take out</button></div>`).join('');
   h += `<p class="note" style="margin:0 0 8px">${own} owned · ${inD.length} in decks · ${Math.max(0, free)} free${free < 0 ? ' · <span class="err">' + inD.length + ' decks share ' + own + (own === 1 ? ' copy' : ' copies') + '</span>' : ''}</p>`;
   if (decks.some(d => !inD.includes(d))) h += `<button class="opt" data-a="dadd"><span>${inD.length && free <= 0 ? 'Use in another deck too (shared copy)' : 'Add to a deck'}</span><span>Choose</span></button>`;
@@ -740,13 +778,14 @@ function showPile(c){
   const p = pileFor(c), el = $('pile');
   el.hidden = false; el.style.background = p ? p.bg : ''; el.style.color = p ? p.fg : ''; el.style.borderColor = p ? 'transparent' : '';
   el.innerHTML = `<img src="${esc(c.img)}" alt=""><div class="pt"><div class="pn">${esc(p ? p.name : c.name)}</div>
-    <small>${p ? esc(c.name) + ' · ' : ''}${esc(c.setName || c.set)}${c.num ? ' #' + esc(c.num) : ''}</small></div>
+    <small>${p ? esc(c.name) + ' · ' : ''}${esc(c.setName || c.set)}${c.num ? ' #' + esc(c.num) : ''}${c.sure === false ? ' · <u>set is a guess, tap to pick</u>' : ''}</small></div>
     <b class="pq" aria-label="${c.qty} in this place">×${c.qty}</b>
     <button data-a="plus" aria-label="Add one more copy">+1</button><button data-a="foil" aria-pressed="${!!c.foil}">Foil</button>`;
   el.classList.remove('new'); void el.offsetWidth; el.classList.add('new');
 }
 $('pile').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || !lastIt || !items.includes(lastIt)) return;
+  if (!lastIt || !items.includes(lastIt)) return;
+  const b = e.target.closest('button'); if (!b) return openPrints(lastIt);
   let it;
   if (b.dataset.a === 'plus') { it = addCard(lastIt, {foil:lastIt.foil, loc:lastIt.loc}); if (opts.sound) beep(); }
   else it = retagLast(lastIt, {foil:!lastIt.foil});
@@ -762,9 +801,32 @@ function pipsHTML(c){
 /* =====================================================================
    Card rows and detail sheet
    ===================================================================== */
+/* select mode in the Collection tab */
+let selMode = false; const sel = new Set();
+function selUpdate(){
+  for (const x of [...sel]) if (!items.includes(x)) sel.delete(x);
+  const n = [...sel].reduce((t, x) => t + x.qty, 0);
+  $('selCount').textContent = sel.size ? n + (n === 1 ? ' card' : ' cards') + ' selected' : 'Tap cards to select them';
+  ['selBox', 'selDeck', 'selOut', 'selDel'].forEach(id => $(id).disabled = !sel.size);
+  $('selDeck').hidden = $('selOut').hidden = opts.game !== 'mtg' || !decks.length;
+}
+function setSel(on){
+  selMode = on; sel.clear(); selArm = '';
+  $('selBar').hidden = !on; $('selBtn').hidden = on; $('bulkMove').hidden = on;
+  $('selDel').textContent = 'Remove'; $('selOut').textContent = 'Take out of decks';
+  selUpdate(); renderColl();
+}
+let selArm = '';
 function rowHTML(it, flash, extra){
   const ds = it.game === 'mtg' && decks.length ? allocations().byRow.get(it) : null;
   const dk = ds ? '<span class="dk">In ' + ds.map(d => esc(d.title)).join(', ') + '</span>' + (it.qty > ds.length ? ', ' + (it.qty - ds.length) + ' free' : '') + ' · ' : '';
+  const picking = selMode && opts.tab === 'coll';
+  if (picking) return `<div class="row${sel.has(it) ? ' picked' : ''}" data-k="${esc(keyOf(it))}">
+    <img src="${esc(it.img)}" alt="" loading="lazy">
+    <div><div class="n">${it.qty > 1 ? it.qty + '× ' : ''}${esc(it.name)}</div>
+      <div class="s">${dk}${it.foil ? 'Foil · ' : ''}${esc(it.setName || it.set)}${it.loc ? ' · ' + esc(it.loc) : ''}</div></div>
+    <div class="ctl"><span class="p">${money(unitPrice(it))}</span><span class="ck">✓</span></div>
+  </div>`;
   return `<div class="row${flash ? ' new' : ''}" data-k="${esc(keyOf(it))}">
     <img src="${esc(it.img)}" alt="" loading="lazy">
     <div><div class="n">${esc(it.name)}</div>
@@ -780,6 +842,7 @@ function rowHTML(it, flash, extra){
 function onRowClick(e){
   const row = e.target.closest('.row'); if (!row) return;
   const it = items.find(x => keyOf(x) === row.dataset.k); if (!it) return;
+  if (selMode && row.closest('#collList')) { sel.has(it) ? sel.delete(it) : sel.add(it); row.classList.toggle('picked', sel.has(it)); selUpdate(); return; }
   const b = e.target.closest('button');
   if (b?.dataset.act === 'inc') { it.qty++; }
   else if (b?.dataset.act === 'dec') { it.qty--; if (it.qty < 1) { items = items.filter(x => x !== it); const i = session.indexOf(it); if (i >= 0) session.splice(i, 1); } }
@@ -836,15 +899,20 @@ async function openPrints(it){
   $('prints').innerHTML = '<p class="note">Loading printings…</p>';
   openSheet('printSheet');
   let list = [];
-  if (it.game === 'mtg' && it.prints) { const j = await api(it.prints); list = (j?.data || []).map(fromScryfall); }
+  if (it.game === 'mtg' && !it.pending) list = await mtgPrints(it.name);
   if (it.game === 'lor') list = (lorByLabel.get(it.name) || []).map(fromLor);
   $('prints').innerHTML = `<button class="opt" data-foil="1"><span>${it.foil ? 'Mark as not foil' : 'Mark as foil'}</span><span></span></button>` +
-    (list.length ? list.map((p, i) => `<button class="opt" data-p="${i}"><span>${esc(p.setName || p.set)}${p.num ? ' #' + esc(p.num) : ''}</span><span>${money(it.foil ? (p.priceFoil || p.price) : p.price)}</span></button>`).join('') : '<p class="note">No other printings found.</p>');
+    (list.length ? list.map((p, i) => `<button class="opt" data-p="${i}" style="min-height:64px"><span style="display:flex;gap:10px;align-items:center"><img class="thumb" src="${esc(p.img)}" alt="" loading="lazy">${esc(p.setName || p.set)}${p.num ? ' #' + esc(p.num) : ''}${p.rel ? ' · ' + esc(p.rel.slice(0, 4)) : ''}</span><span>${money(it.foil ? (p.priceFoil || p.price) : p.price)}</span></button>`).join('') : '<p class="note">No other printings found.</p>');
   $('prints').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.foil) it.foil = !it.foil;
-    else Object.assign(it, list[+b.dataset.p], {foil:it.foil, qty:it.qty, loc:it.loc, added:it.added});
-    rekey(it); saveItems(); collDirty = decksDirty = true; renderScanList(); if (opts.tab === 'coll') renderColl();
+    else {
+      const p = list[+b.dataset.p];
+      Object.assign(it, p, {foil:it.foil, qty:it.qty, loc:it.loc, added:it.added, sure:true});
+      const k = prefSets.indexOf(p.set); if (k >= 0) prefSets.splice(k, 1); prefSets.unshift(p.set); prefSets.length = Math.min(prefSets.length, 3);
+    }
+    const t = rekey(it); saveItems(); collDirty = decksDirty = true; renderScanList(); if (opts.tab === 'coll') renderColl();
+    if (lastIt === it) showPile(t);
     closeSheet('printSheet');
   };
 }
@@ -863,7 +931,7 @@ function openLoc(mode){
 }
 function pickLoc(l){
   if (!locMode) { opts.loc = l; saveOpts(); $('locName').textContent = l; toast('New scans go to ' + l); }
-  else { locMode.items.forEach(it => { it.loc = l; rekey(it); }); saveItems(); collDirty = true; renderScanList(); renderColl(); toast('Moved to ' + l); }
+  else { locMode.items.forEach(it => { it.loc = l; rekey(it); }); saveItems(); collDirty = true; renderScanList(); if (selMode) setSel(false); else renderColl(); toast('Moved to ' + l); }
   closeSheet('locSheet');
 }
 $('locList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickLoc(opts.locs[+b.dataset.i]); });
@@ -942,7 +1010,7 @@ sug.addEventListener('click', e => {
   addPicked(s.name, s.card, s.fid);
 });
 async function addPicked(name, card, fid){
-  if (!card) { toast('Adding ' + name + '…'); card = await cardFor(opts.game, name, fid); }
+  if (!card) { toast('Adding ' + name + '…'); card = await cardFor(opts.game, name, fid) || pendingCard(opts.game, name, fid); }
   if (!card) return toast('Couldn\'t load ' + name + '. Check your connection.');
   const it = addCard(card);
   const p = pileFor(it);
@@ -1146,30 +1214,39 @@ function matchPrinting(list, text){
   if (cands.length === 1) return cands[0];
   return null;
 }
-async function pickPrinting(card){
-  if (card.game !== 'mtg' || !opts.exact || !card.prints || !worker) return card;
-  let list = printCache.get(card.name);
-  if (!list) { const j = await api(card.prints); list = (j?.data || []).map(fromScryfall); if (list.length) printCache.set(card.name, list); }
-  if (list.length < 2 || !list.some(p => p.rel >= '2014-07')) return card;
-  const t0 = performance.now();
+const LORLINE = {l:.03, r:.23, t:.962, b:.988};
+function matchLorPrinting(list, text){
+  const up = text.toUpperCase().replace(/[^A-Z0-9/\n]/g, ''), nums = new Set((up.match(/\d+/g) || []).map(stripZeros));
+  const hits = list.filter(p => nums.has(stripZeros(String(p.num).replace(/\D/g, ''))) && (/^\d+$/.test(p.set) ? nums.has(stripZeros(p.set)) : up.includes(String(p.set).toUpperCase())));
+  return hits.length === 1 ? hits[0] : null;
+}
+/* every printing of a Magic card, newest first (one request; kept for the session) */
+async function mtgPrints(name){
+  let list = printCache.get(name); if (list) return list;
+  const j = await api('https://api.scryfall.com/cards/search?unique=prints&order=released&q=' + encodeURIComponent('!"' + name.replace(/"/g, '') + '" game:paper'));
+  list = (j?.data || []).map(fromScryfall);
+  if (list.length) printCache.set(name, list);
+  return list;
+}
+async function readSetLine(){
+  const out = [], t0 = performance.now(), lor = opts.game === 'lor';
   try {
     await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/', tessedit_pageseg_mode:'6'});
-    for (let i = 0; i < 2; i++) {
-      if (bigMoveAt > t0) break;
-      const {data} = await worker.recognize(grabBand(i, SETLINE, 120));
-      const p = matchPrinting(list, data.text || '');
-      if (p) return Object.assign({}, p);
-    }
+    for (let i = 0; i < 2 && bigMoveAt <= t0; i++) { const {data} = await worker.recognize(grabBand(i, lor ? LORLINE : SETLINE, lor ? 96 : 120)); out.push(data.text || ''); }
   } catch (e) { console.warn(e); }
   finally { await setGameParams(); }
-  return card;
+  return out;
 }
+/* sets picked by hand recently: an unread card that exists in one of them defaults to it (a box is often one era) */
+const prefSets = [];
+const prefPrinting = list => { for (const s of prefSets) { const p = list.find(x => x.set === s); if (p) return p; } return null; };
 
 /* scanning loop */
 let reads = [], readsAt = 0, stickyV = null, emptyRun = 0, lastAdded = null, forceScan = 0, forceBest = null;
-function scanned(card){
+function scanned(card, exact){
   lastAdded = card.name;
   const it = addCard(card);
+  it.sure = exact !== false;
   guide.classList.add('hit'); setTimeout(() => guide.classList.remove('hit'), 500);
   if (opts.sound) beep();
   if (opts.buzz) try { navigator.vibrate?.(40); } catch {}
@@ -1177,13 +1254,32 @@ function scanned(card){
   status('Added <b>' + esc(it.name) + '</b>' + (it.qty > 1 ? ' (now ' + it.qty + ')' : '') + (it.price ? ' · ' + money(unitPrice(it)) : '') + '. Next card.');
 }
 async function confirmName(e, forced){
-  const label = e.label;
-  const card = await cardFor(opts.game, label, e.fid);
-  if (!card) { status('Found "' + esc(label) + '" but couldn\'t load it. Check your connection.'); return; }
+  const label = e.label, game = opts.game;
   if (paused && !forced || opts.mode !== 'scan' || opts.tab !== 'scan') return;
-  if (!forced && lastAdded === card.name) { status('<b>' + esc(card.name) + '</b> added. Swap to the next card, or tap +1 for another copy.'); return; }
-  if (!forced && !opts.repeat && items.some(x => x.game === card.game && x.name === card.name)) { lastAdded = card.name; status('<b>' + esc(card.name) + '</b> is already in your collection.'); return; }
-  scanned(await pickPrinting(card));
+  if (!forced && lastAdded === label) { status('<b>' + esc(label) + '</b> added. Swap to the next card, or tap +1 for another copy.'); return; }
+  if (!forced && !opts.repeat && items.some(x => x.game === game && x.name === label)) { lastAdded = label; status('<b>' + esc(label) + '</b> is already in your collection.'); return; }
+  let card = null, exact = true;
+  if (opts.exact && !e.fid && worker && (game === 'lor' || navigator.onLine !== false)) {
+    /* the printings download while the set line at the bottom of the card is being read */
+    const lorList = game === 'lor' ? (lorByLabel.get(label) || []).map(fromLor) : null;
+    const listP = lorList ? Promise.resolve(lorList) : mtgPrints(label);
+    const texts = !lorList || lorList.length > 1 ? await readSetLine() : [];
+    const list = await listP;
+    if (list.length) {
+      let p = null;
+      for (const t of texts) { p = (game === 'mtg' ? matchPrinting : matchLorPrinting)(list, t); if (p) break; }
+      exact = !!p || list.length === 1;
+      card = Object.assign({}, p || prefPrinting(list) || list[0]);
+    }
+  }
+  if (!card) card = await cardFor(game, label, e.fid);
+  if (!card) {
+    card = pendingCard(game, label, e.fid);
+    /* offline: keep what the set line says so the exact printing can be worked out later */
+    if (card && opts.exact && worker) card.hint = (await readSetLine()).join('\n');
+  }
+  if (!card) { status('Found "' + esc(label) + '" but couldn\'t load it. Check your connection.'); return; }
+  scanned(card, exact);
 }
 async function scanOnce(){
   const still = isStill();
@@ -1404,6 +1500,29 @@ function renderColl(){
 }
 $('collList').addEventListener('click', e => { if (e.target.id === 'more') { collLimit += 250; renderColl(); } });
 $('bulkMove').onclick = () => openLoc({items:filtered()});
+$('selBtn').onclick = () => setSel(true);
+$('selDone').onclick = () => setSel(false);
+$('selAll').onclick = () => { filtered().forEach(x => sel.add(x)); selUpdate(); renderColl(); };
+$('selBox').onclick = () => openLoc({items:[...sel]});
+$('selDeck').onclick = () => openDeckPick({cards:[...sel]});
+function armed(id, label){
+  if (selArm === id) return true;
+  selArm = id; $(id).textContent = 'Tap again: ' + label;
+  setTimeout(() => { if (selArm === id) { selArm = ''; $('selDel').textContent = 'Remove'; $('selOut').textContent = 'Take out of decks'; } }, 3000);
+  return false;
+}
+$('selOut').onclick = () => {
+  if (!armed('selOut', 'take out')) return;
+  let n = 0;
+  for (const c of sel) for (const d of decksWith(c.name)) if (!heads(d).includes(c.name)) { deckRemove(d, c.name); n++; }
+  afterDeckMove(n ? 'Took ' + n + (n === 1 ? ' card' : ' cards') + ' out of decks' : 'None of those were in a deck'); setSel(false);
+};
+$('selDel').onclick = () => {
+  if (!armed('selDel', 'remove from collection')) return;
+  const n = [...sel].reduce((t, x) => t + x.qty, 0);
+  items = items.filter(x => !sel.has(x)); for (const x of sel) { const i = session.indexOf(x); if (i >= 0) session.splice(i, 1); }
+  saveItems(); decksDirty = true; setSel(false); renderScanList(); toast('Removed ' + n + (n === 1 ? ' card' : ' cards'));
+};
 
 function renderFilters(){
   const chip = (grp, v, label) => `<button class="chip" data-g="${grp}" data-v="${esc(v)}" aria-pressed="${flt[grp].has(v)}">${label}</button>`;
@@ -1485,7 +1604,7 @@ function info(c){
   const cmdThemes = new Set(THEMES.filter(x => x.cmd.test(o)).map(x => x.k));
   const fit = new Set(THEMES.filter(x => x.fit.test(o) || (x.type && x.type.test(type))).map(x => x.k));
   const subtypes = (type.split('—')[1] || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  t = {land, roles, cmdThemes, fit, subtypes, creature:/Creature/.test(type), o, pop:popOf(m), cmc:m.cmc || 0};
+  t = {land, roles, cmdThemes, fit, subtypes, creature:/Creature/.test(type), o, pop:popOf(m), cmc:m.cmc || 0, halfLand:!land && /\/\/.*\bLand\b/.test(m.type || '')};
   infoCache.set(c.name, t); return t;
 }
 function tribesFor(cmdr, pool){
@@ -1508,13 +1627,30 @@ function scoreCard(c, ctx){
 function buildPool(exceptDeckId){
   const owned = new Map();
   for (const c of items) if (c.game === 'mtg' && c.meta) { const e = owned.get(c.name); if (e) e.qty += c.qty; else owned.set(c.name, {card:c, qty:c.qty}); }
-  if (opts.reserve) for (const d of decks) if (d.id !== exceptDeckId) [d.cmdr, ...d.cards.map(x => x.name)].forEach(n => { const e = owned.get(n); if (e) e.qty--; });
+  if (opts.reserve) for (const d of decks) if (d.id !== exceptDeckId) [...heads(d), ...d.cards.map(x => x.name)].forEach(n => { const e = owned.get(n); if (e) e.qty--; });
   return [...owned.values()].filter(e => e.qty > 0).map(e => e.card);
 }
-function buildDeck(cmdr, pool){
-  const CI = new Set(cmdr.meta.ci);
-  const eligible = pool.filter(c => c.name !== cmdr.name && c.meta.legal !== false && (c.meta.ci || []).every(x => CI.has(x)) && !isBasicLand(c));
-  const ctx = {themes:info(cmdr).cmdThemes, tribes:tribesFor(cmdr, eligible)};
+/* which second commander a card allows */
+function pairKind(c){
+  const o = c.meta?.oracle || '';
+  const w = o.match(/Partner with ([^\n(]+)/); if (w) return {withName:w[1].trim()};
+  if (/(^|\n)Partner( \(|\n|$)/.test(o)) return {partner:true};
+  if (/Friends forever/i.test(o)) return {ff:true};
+  if (/Choose a Background/i.test(o)) return {bg:true};
+  return null;
+}
+function canPair(a, b){
+  const ka = pairKind(a), kb = pairKind(b);
+  if (ka?.bg) return /Background/.test(b.meta?.type || '') && !/Creature/.test(front(b.meta?.type));
+  if (!ka || !kb) return false;
+  if (ka.withName || kb.withName) return ka.withName === b.name && kb.withName === a.name;
+  return !!(ka.partner && kb.partner) || !!(ka.ff && kb.ff);
+}
+function buildDeck(cmdr, pool, partner){
+  const CI = new Set([...cmdr.meta.ci, ...(partner?.meta.ci || [])]), N = partner ? 98 : 99;
+  const eligible = pool.filter(c => c.name !== cmdr.name && c.name !== partner?.name && c.meta.legal !== false && (c.meta.ci || []).every(x => CI.has(x)) && !isBasicLand(c));
+  const ctx = {themes:new Set([...info(cmdr).cmdThemes, ...(partner ? info(partner).cmdThemes : [])]),
+    tribes:new Set([...tribesFor(cmdr, eligible), ...(partner ? tribesFor(partner, eligible) : [])])};
   const scored = eligible.map(c => ({c, ...scoreCard(c, ctx), i:info(c)}));
   const spells = scored.filter(x => !x.i.land).sort((a, b) => b.s - a.s);
   const lands = scored.filter(x => x.i.land).sort((a, b) => b.s - a.s);
@@ -1529,14 +1665,18 @@ function buildDeck(cmdr, pool){
   }
   const ramp = [...picked.values()].filter(x => x.sec === 'Ramp').length;
   const landSlots = ramp >= 12 ? 35 : 36;
-  const spellSlots = 99 - landSlots;
+  let spellSlots = N - landSlots;
+  for (const x of spells) { if (picked.size >= spellSlots) break; take(x, x.i.creature ? 'Creatures' : 'Other spells'); }
+  /* cards that are a spell on one side and a land on the other: every two of them free up one land slot */
+  const extra = Math.min(3, Math.floor([...picked.keys()].filter(n => info(pool.find(c => c.name === n)).halfLand).length / 2));
+  spellSlots += extra;
   for (const x of spells) { if (picked.size >= spellSlots) break; take(x, x.i.creature ? 'Creatures' : 'Other spells'); }
   const nSpells = picked.size;
   const minBasics = CI.size >= 2 ? 10 : CI.size === 1 ? 14 : 0;
   const goodLands = lands.filter(x => x.s >= .22 || (x.c.meta.produced || []).filter(p => CI.has(p)).length >= 2);
   goodLands.slice(0, Math.max(0, landSlots - minBasics)).forEach(x => take(x, 'Lands'));
   const nonbasic = picked.size - nSpells;
-  let basicsN = 99 - picked.size;
+  let basicsN = N - picked.size;
   /* split basics by the colored mana symbols in the chosen spells */
   const pips = {}; [...CI].forEach(k => pips[k] = 0);
   for (const p of picked.values()) { const card = pool.find(c => c.name === p.name); (card?.meta.mana || '').replace(/\{([WUBRG])\}/g, (_, k) => { if (k in pips) pips[k]++; return ''; }); }
@@ -1554,17 +1694,25 @@ function buildDeck(cmdr, pool){
   const coverage = roleHave.reduce((a, b) => a + b, 0) / roleHave.length;
   const depth = Math.min(1, spells.length / spellSlots);
   const synergy = Math.min(1, spellsPicked.reduce((t, x) => t + x.syn, 0) / Math.max(1, spellsPicked.length) / .45);
-  const score = Math.round(100 * (.35 * quality + .2 * coverage + .2 * depth + .15 * synergy + .1 * info(cmdr).pop));
+  const score = Math.round(100 * (.35 * quality + .2 * coverage + .2 * depth + .15 * synergy + .1 * (partner ? (info(cmdr).pop + info(partner).pop) / 2 : info(cmdr).pop)));
   const warn = [];
   if (spells.length < spellSlots) warn.push(`Your pool only has ${spells.length} playable nonland cards in these colors; ${spellSlots - spells.length} extra basic lands fill the gap.`);
   for (const r of Object.keys(TARGETS)) { const n = [...picked.values()].filter(x => x.sec === ROLE_NAMES[r]).length; if (n < TARGETS[r]) warn.push(`${ROLE_NAMES[r]}: ${n} of the usual ${TARGETS[r]}.`); }
-  return {id:null, title:cmdr.name, cmdr:cmdr.name, cards:[...picked.values()].map(x => ({name:x.name, sec:x.sec})), basics, score, warn, themes:[...ctx.themes], tribes:[...ctx.tribes], fits:spells.length, nonbasic};
+  return {id:null, title:partner ? cmdr.name.split(',')[0] + ' + ' + partner.name.split(',')[0] : cmdr.name, cmdr:cmdr.name, ...(partner ? {partner:partner.name} : {}), cards:[...picked.values()].map(x => ({name:x.name, sec:x.sec})), basics, score, warn, themes:[...ctx.themes], tribes:[...ctx.tribes], fits:spells.length, nonbasic};
 }
 let deckView = null, cmdCache = null, decksDirty = true;
 const BASIC_NAME = {W:'Plains', U:'Island', B:'Swamp', R:'Mountain', G:'Forest', C:'Wastes'};
 function rankCommanders(){
   const pool = buildPool(null);
-  return pool.filter(canCommand).map(c => ({c, d:buildDeck(c, pool)})).sort((a, b) => b.d.score - a.d.score);
+  const legends = pool.filter(canCommand), out = legends.map(c => ({c, d:buildDeck(c, pool)}));
+  /* two-commander decks: partners, "partner with", friends forever, and a commander with a Background */
+  const bgs = pool.filter(c => /Background/.test(c.meta?.type || '') && !/Creature/.test(front(c.meta?.type)));
+  for (let i = 0; i < legends.length; i++) {
+    const a = legends[i], ka = pairKind(a); if (!ka) continue;
+    if (ka.bg) { for (const b of bgs) out.push({c:a, d:buildDeck(a, pool, b)}); continue; }
+    for (let j = i + 1; j < legends.length; j++) if (canPair(a, legends[j])) out.push({c:a, d:buildDeck(a, pool, legends[j])});
+  }
+  return out.sort((a, b) => b.d.score - a.d.score);
 }
 function renderDecks(){
   allocations();
@@ -1588,14 +1736,14 @@ function renderDecks(){
   if (decks.length) {
     h += '<h3 style="margin-top:18px">Saved decks</h3>';
     h += decks.map((d, i) => { const c = items.find(x => x.name === d.cmdr && x.game === 'mtg');
-      return `<button class="cmd" data-saved="${i}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${1 + d.cards.length + Object.values(d.basics).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => n !== d.cmdr).length} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
+      return `<button class="cmd" data-saved="${i}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
   }
   h += '<h3 style="margin-top:18px">Commanders in your collection</h3>';
   if (!mtgCount) h += '<p class="empty">Scan some Magic cards first.</p>';
   else if (!cmdCache.length) h += '<p class="empty">No legendary creatures found yet. Keep scanning; any legendary creature can lead a deck.</p>';
   else h += cmdCache.slice(0, 40).map((x, i) => {
     const roles = Object.keys(TARGETS).map(r => `${ROLE_NAMES[r]} ${x.d.cards.filter(y => y.sec === ROLE_NAMES[r]).length}/${TARGETS[r]}`).join(' · ');
-    return `<button class="cmd" data-c="${i}"><img src="${esc(x.c.img)}" alt=""><span><div class="n">${esc(x.c.name)}</div><div class="s">${pipsHTML(x.c)} ${x.d.fits} of your cards fit</div><div class="s">${roles}</div><div class="meter"><i style="width:${x.d.score}%"></i></div></span><span class="score">${x.d.score}</span></button>`;
+    return `<button class="cmd" data-c="${i}"><img src="${esc(x.c.img)}" alt=""><span><div class="n">${esc(x.d.title)}</div><div class="s">${pipsHTML(x.c)} ${x.d.partner ? 'Two commanders · ' : ''}${x.d.fits} of your cards fit</div><div class="s">${roles}</div><div class="meter"><i style="width:${x.d.score}%"></i></div></span><span class="score">${x.d.score}</span></button>`;
   }).join('');
   area.innerHTML = h;
 }
@@ -1615,28 +1763,29 @@ $('deckArea').addEventListener('click', async e => {
   if (a === 'unsave') { decks = decks.filter(d => d !== deckView); deckView.id = null; saveDecks(); decksDirty = true; toast('Deck deleted'); renderDeck(); }
   if (a === 'copy') { try { await navigator.clipboard.writeText(deckText(deckView)); toast('Deck list copied'); } catch { toast('Copy was blocked'); } }
   if (a === 'pull') openPull(deckView);
-  if (a === 'rebuild') { const pool = buildPool(deckView.id); const c = pool.find(x => x.name === deckView.cmdr) || items.find(x => x.name === deckView.cmdr); if (c) { const nd = buildDeck(c, pool); Object.assign(deckView, nd, {id:deckView.id}); if (deckView.id) saveDecks(); renderDeck(); toast('Rebuilt from your current collection'); } }
+  if (a === 'rebuild') { const pool = buildPool(deckView.id); const c = pool.find(x => x.name === deckView.cmdr) || items.find(x => x.name === deckView.cmdr); if (c) { const pc = deckView.partner ? (pool.find(x => x.name === deckView.partner) || findCard(deckView.partner)) : null; const nd = buildDeck(c, pool, pc); Object.assign(deckView, nd, {id:deckView.id}); if (deckView.id) saveDecks(); renderDeck(); toast('Rebuilt from your current collection'); } }
   if (a === 'basic') { const k = b.dataset.k; deckView.basics[k] = Math.max(0, (deckView.basics[k] || 0) + (+b.dataset.d)); deckChanged(); }
   if (b.dataset.card != null) openSwap(deckView.cards[+b.dataset.card]);
 });
 const findCard = n => items.find(x => x.game === 'mtg' && x.name === n);
 function deckChanged(){ allocCache = null; if (deckView.id) saveDecks(); decksDirty = collDirty = true; renderDeck(); }
 function renderDeck(){
-  const d = deckView, cmdr = findCard(d.cmdr);
+  const d = deckView, cmdr = findCard(d.cmdr), partner = d.partner ? findCard(d.partner) : null;
   const cards = d.cards.map((x, i) => ({x, i, c:findCard(x.name)})).filter(y => y.c);
   const nBasics = Object.values(d.basics).reduce((a, b) => a + b, 0);
-  const total = 1 + cards.length + nBasics + (d.missing || []).filter(n => n !== d.cmdr).length;
+  const total = heads(d).length + cards.length + nBasics + (d.missing || []).filter(n => !heads(d).includes(n)).length;
   const spells = cards.filter(y => !info(y.c).land);
   const curve = Array(8).fill(0); spells.forEach(y => curve[Math.min(7, Math.floor(y.c.meta.cmc || 0))]++);
   const maxC = Math.max(1, ...curve);
   const avg = spells.length ? (spells.reduce((t, y) => t + (y.c.meta.cmc || 0), 0) / spells.length).toFixed(2) : '0';
-  const value = (cmdr ? cmdr.price : 0) + cards.reduce((t, y) => t + (y.c.price || 0), 0);
+  const value = (cmdr ? cmdr.price : 0) + (partner ? partner.price : 0) + cards.reduce((t, y) => t + (y.c.price || 0), 0);
   const secs = ['Ramp','Card draw','Removal','Board wipes','Creatures','Other spells','Lands'];
   let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All commanders</button></div>
     <div class="dhead"><img src="${esc(cmdr?.imgL || cmdr?.img || '')}" alt="">
       <div><h2 style="font-size:28px">${esc(d.title)}</h2>
         <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} ${d.score == null ? 'From Claude' : 'Deck score <b style="color:var(--gold)">' + d.score + '</b>'}</div>
         ${d.themes?.length || d.tribes?.length ? `<p class="note">Plays around: ${esc([...(d.tribes || []).map(t => cap(t) + ' creatures'), ...(d.themes || [])].join(', '))}</p>` : ''}
+        ${d.partner ? '<p class="note">Second commander: <b>' + esc(d.partner) + '</b>' + (partner ? ' · ' + esc(copyFor(d, d.partner)?.loc || 'Unsorted') : ' · not in your collection') + '</p>' : ''}
         <div class="stats"><div><b>${total}</b>cards</div><div><b>${avg}</b>avg mana value</div><div><b>${money(value)}</b>value</div></div>
       </div></div>
     <div class="curve">${curve.map((n, i) => `<div><span>${n}</span><i style="height:${n / maxC * 60}px"></i>${i === 7 ? '7+' : i}</div>`).join('')}</div>
@@ -1664,13 +1813,13 @@ function shortOf(d, name){
   return others.length + 1 > own ? others.map(x => x.title).join(', ') : '';
 }
 function deckText(d){
-  const lines = ['1 ' + d.cmdr, ...d.cards.map(x => '1 ' + x.name), ...(d.missing || []).filter(n => n !== d.cmdr).map(n => '1 ' + n), ...Object.entries(d.basics).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + BASIC_NAME[k])];
+  const lines = [...heads(d).map(n => '1 ' + n), ...d.cards.map(x => '1 ' + x.name), ...(d.missing || []).filter(n => !heads(d).includes(n)).map(n => '1 ' + n), ...Object.entries(d.basics).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + BASIC_NAME[k])];
   return lines.join('\n');
 }
 let pullText = '';
 function openPull(d){
   const by = new Map();
-  [d.cmdr, ...d.cards.map(x => x.name)].forEach(n => { const c = copyFor(d, n); const l = c?.loc || 'Not in collection'; if (!by.has(l)) by.set(l, []); by.get(l).push(n); });
+  [...heads(d), ...d.cards.map(x => x.name)].forEach(n => { const c = copyFor(d, n); const l = c?.loc || 'Not in collection'; if (!by.has(l)) by.set(l, []); by.get(l).push(n); });
   const keys = [...by.keys()].sort();
   pullText = keys.map(k => k + ':\n' + by.get(k).sort().map(n => '  ' + n).join('\n')).join('\n\n') + '\n\nBasic lands: ' + Object.entries(d.basics).filter(([, n]) => n).map(([k, n]) => n + ' ' + BASIC_NAME[k]).join(', ');
   $('pullBody').innerHTML = keys.map(k => `<h4>${esc(k)} (${by.get(k).length})</h4><div class="oracle" style="margin:0">${by.get(k).sort().map(esc).join('\n')}</div>`).join('') +
@@ -1683,8 +1832,8 @@ let swapTarget = null, swapAlts = [];
 function openSwap(x){
   swapTarget = x;
   const c = findCard(x.name), cmdr = findCard(deckView.cmdr);
-  const pool = buildPool(deckView.id), CI = new Set(cmdr?.meta.ci || []);
-  const inDeck = new Set([deckView.cmdr, ...deckView.cards.map(y => y.name)]);
+  const pool = buildPool(deckView.id), CI = deckCI(deckView);
+  const inDeck = new Set([...heads(deckView), ...deckView.cards.map(y => y.name)]);
   const ctx = {themes:new Set(deckView.themes || []), tribes:new Set(deckView.tribes || [])};
   const role = Object.keys(ROLE_NAMES).find(r => ROLE_NAMES[r] === x.sec);
   const wantLand = x.sec === 'Lands';
@@ -1725,7 +1874,7 @@ function poolJSON(){
     e.qty += c.qty;
     e.printings.push(Object.assign({set:c.set, number:c.num, qty:c.qty, location:c.loc || 'Unsorted'}, c.foil ? {foil:true} : {}, c.flavor ? {printed_as:c.flavor} : {}, al.byRow.get(c) ? {decks:al.byRow.get(c).map(d => d.title)} : {}, {scryfall_id:c.id}));
   }
-  const deckUse = name => decks.filter(d => d.cmdr === name || d.cards.some(x => x.name === name)).map(d => d.title);
+  const deckUse = name => decks.filter(d => heads(d).includes(name) || d.cards.some(x => x.name === name)).map(d => d.title);
   const categories = {};
   CATS.forEach(([k]) => categories[k] = []); categories.OTHER = [];
   const sorted = [...by.values()].sort((a, b) => a.c.name.localeCompare(b.c.name));
@@ -1747,7 +1896,7 @@ function poolJSON(){
   return {meta:{source:'Card Scanner app (Scryfall data)', exported:new Date().toISOString().slice(0, 10), cards_total:n, unique_cards:sorted.length,
       value_usd:+items.filter(x => x.game === 'mtg').reduce((t, x) => t + unitPrice(x) * x.qty, 0).toFixed(2),
       notes:'Whole collection. qty = copies owned. printings = owned printings with storage location; printed_as = alternate printed name (e.g. Secret Lair). in_decks = decks saved in the scanner that use the card. Oracle text from Scryfall at scan time.'},
-    saved_decks:decks.map(d => ({name:d.title, commander:d.cmdr, cards:d.cards.map(x => x.name), basics:Object.fromEntries(Object.entries(d.basics).filter(([, v]) => v).map(([k, v]) => [BASIC_NAME[k], v])), missing:d.missing || []})),
+    saved_decks:decks.map(d => ({name:d.title, commander:d.cmdr, ...(d.partner ? {partner:d.partner} : {}), cards:d.cards.map(x => x.name), basics:Object.fromEntries(Object.entries(d.basics).filter(([, v]) => v).map(([k, v]) => [BASIC_NAME[k], v])), missing:d.missing || []})),
     categories};
 }
 function openSendPool(){
@@ -1769,13 +1918,13 @@ $('sendCopy').onclick = async () => { try { await navigator.clipboard.writeText(
    section headers like "Commander", and a "Deck: name" line. */
 const BASIC_KEY = {plains:'W', island:'U', swamp:'B', mountain:'R', forest:'G', wastes:'C'};
 function parseDeck(text){
-  let name = '', cmdrName = '', section = '';
+  let name = '', cmdrName = '', partnerName = '', section = '';
   const cards = [];
   for (let raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^[\s*\-•]+/, '').replace(/\*\*/g, '').trim();
     if (!line || line.startsWith('```')) continue;
     let m = line.match(/^(deck|deck name|name)\s*:\s*(.+)$/i); if (m) { name = m[2].trim(); continue; }
-    m = line.match(/^commander\s*:\s*(?:1x?\s+)?(.+)$/i); if (m) { cmdrName = m[1].replace(/\s*\(.*$/, '').trim(); continue; }
+    m = line.match(/^(commander|partner|background)\s*:\s*(?:1x?\s+)?(.+)$/i); if (m) { const v = m[2].replace(/\s*\(.*$/, '').trim(); if (!cmdrName && !/^(partner|background)$/i.test(m[1])) cmdrName = v; else partnerName = v; continue; }
     m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     if (!m) { section = line.replace(/[:#()\d]/g, '').trim().toLowerCase(); continue; }
     let qty = +m[1], nm = m[2];
@@ -1784,7 +1933,7 @@ function parseDeck(text){
     if (isCmdr && !cmdrName) { cmdrName = nm; continue; }
     cards.push({qty, name:nm});
   }
-  return {name, cmdrName, cards};
+  return {name, cmdrName, partnerName, cards};
 }
 function findOwned(nm){
   const k = norm(nm);
@@ -1803,22 +1952,25 @@ function doImport(){
   if (!cmdr && !p.cmdrName) { const i = list.findIndex(x => x.owned && canCommand(x.owned)); if (i >= 0) { cmdr = list[i].owned; list.splice(i, 1); } }
   const basics = {}, cards = [], missing = [];
   if (p.cmdrName && !cmdr) missing.push(p.cmdrName);
+  const partner = p.partnerName ? findOwned(p.partnerName) : null, partnerLabel = partner?.name || p.partnerName || '';
+  if (p.partnerName && !partner) missing.push(p.partnerName);
   for (const x of list) {
     if (x.basic) { basics[x.basic] = (basics[x.basic] || 0) + x.qty; continue; }
     if (!x.owned) { missing.push(x.name); continue; }
-    if (cmdr && x.owned.name === cmdr.name) continue;
+    if (cmdr && x.owned.name === cmdr.name || partner && x.owned.name === partner.name) continue;
     const i = info(x.owned), r = ['ramp', 'removal', 'wipe', 'draw'].find(k => i.roles.has(k));
     cards.push({name:x.owned.name, sec:i.land ? 'Lands' : r ? ROLE_NAMES[r] : i.creature ? 'Creatures' : 'Other spells'});
   }
   const cmdrLabel = cmdr ? cmdr.name : (p.cmdrName || 'Unknown commander');
-  const d = {id:'d' + Date.now(), title:p.name || cmdrLabel, cmdr:cmdrLabel, cards, basics, score:null, warn:[], themes:[], tribes:[], fromClaude:true, missing};
+  const d = {id:'d' + Date.now(), title:p.name || cmdrLabel, cmdr:cmdrLabel, ...(partnerLabel ? {partner:partnerLabel} : {}), cards, basics, score:null, warn:[], themes:[], tribes:[], fromClaude:true, missing};
   /* one saved deck per commander: an updated list replaces the old one */
-  const old = decks.findIndex(x => x.cmdr === d.cmdr);
+  const hk = x => heads(x).slice().sort().join('|');
+  const old = decks.findIndex(x => hk(x) === hk(d));
   if (old >= 0) { d.id = decks[old].id; decks[old] = d; } else decks.push(d);
   saveDecks(); decksDirty = true;
   closeSheet('importSheet'); $('importText').value = '';
   deckView = d; setTab('decks');
-  toast((old >= 0 ? 'Updated ' : 'Imported ') + (1 + cards.length + Object.values(basics).reduce((a, b) => a + b, 0)) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
+  toast((old >= 0 ? 'Updated ' : 'Imported ') + (heads(d).length + cards.length + Object.values(basics).reduce((a, b) => a + b, 0)) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
 }
 $('importGo').onclick = doImport;
 $('importPaste').onclick = async () => { try { $('importText').value = await navigator.clipboard.readText(); } catch { toast('Tap the box and paste instead'); $('importText').focus(); } };
@@ -1826,7 +1978,7 @@ $('importPaste').onclick = async () => { try { $('importText').value = await nav
 /* =====================================================================
    Menu: export, backup, prices, settings
    ===================================================================== */
-$('menu').onclick = () => { backupAge(); listCameras(); openSheet('menuSheet'); };
+$('menu').onclick = () => { backupAge(); offlineNote(); listCameras(); openSheet('menuSheet'); };
 $('closeMenu').onclick = () => closeSheet('menuSheet');
 const bind = (id, k) => { const el = $(id); el.checked = opts[k]; el.onchange = () => { opts[k] = el.checked; saveOpts(); }; };
 bind('optSound', 'sound'); bind('optBuzz', 'buzz'); bind('optRepeat', 'repeat'); bind('optFoil', 'foil'); bind('optExact', 'exact');
@@ -1945,12 +2097,22 @@ let backfilling = false;
 async function backfill(all){
   if (backfilling) return; backfilling = true;
   try {
-    const mt = items.filter(x => x.game === 'mtg' && (all || x.meta?.v !== 2));
+    const mt = items.filter(x => x.game === 'mtg' && (all || x.meta?.v !== 2)), hinted = [];
     for (let i = 0; i < mt.length; i += 75) {
       const chunk = mt.slice(i, i + 75);
-      const j = await api('https://api.scryfall.com/cards/collection', {identifiers:chunk.map(x => ({id:x.id}))});
-      const byId = new Map((j?.data || []).map(c => [c.id, fromScryfall(c)]));
-      chunk.forEach(x => { const c = byId.get(x.id); if (c) Object.assign(x, {name:c.name, set:c.set, setName:c.setName, num:c.num, flavor:c.flavor, meta:c.meta, price:c.price, priceFoil:c.priceFoil, imgL:c.imgL, prints:c.prints, img:c.img || x.img}); });
+      /* cards filed offline are looked up by name (or by printing, for alternate names) */
+      const j = await api('https://api.scryfall.com/cards/collection', {identifiers:chunk.map(x => x.pending ? (typeof x.pending === 'string' ? {id:x.pending} : {name:x.name}) : {id:x.id})});
+      const got = (j?.data || []).map(fromScryfall);
+      const byId = new Map(got.map(c => [c.id, c])), byName = new Map(got.map(c => [c.name, c]));
+      chunk.forEach(x => { const c = x.pending ? (byId.get(x.pending) || byName.get(x.name)) : byId.get(x.id);
+        if (c && x.pending) { x.id = c.id; delete x.pending; x.sure = false; if (x.hint) hinted.push(x); }
+        if (c) Object.assign(x, {name:c.name, set:c.set, setName:c.setName, num:c.num, flavor:c.flavor, meta:c.meta, price:c.price, priceFoil:c.priceFoil, imgL:c.imgL, prints:c.prints, img:c.img || x.img}); });
+      chunk.forEach(x => { if (items.includes(x)) rekey(x); });
+    }
+    for (const x of hinted) {
+      if (!items.includes(x)) continue;
+      const pr = matchPrinting(await mtgPrints(x.name), x.hint); delete x.hint;
+      if (pr) { Object.assign(x, pr, {foil:x.foil, qty:x.qty, loc:x.loc, added:x.added, sure:true}); rekey(x); }
     }
     if (all && items.some(x => x.game === 'lor')) {
       await loadLor(true);
@@ -1984,6 +2146,7 @@ async function setGame(g){
   $('gMtg').setAttribute('aria-pressed', g === 'mtg'); $('gLor').setAttribute('aria-pressed', g === 'lor');
   $('startTip').textContent = g === 'mtg' ? 'Put the card\'s name in the green strip at the top. New cards add themselves; swap to the next card after the beep.'
     : 'Put the name and subtitle banner in the green strip across the middle. New cards add themselves; swap to the next card after the beep.';
+  if (selMode) setSel(false);
   resetFilters(); fillSelects(); layout(); updateScanBar();
   lastAdded = null; reads = []; $('pile').hidden = true; deckView = null;
   setGameParams();
@@ -1995,6 +2158,14 @@ async function setGame(g){
 document.querySelectorAll('.top .seg button').forEach(b => b.onclick = () => { if (opts.game !== b.dataset.g) setGame(b.dataset.g); });
 function renderAll(){ renderScanList(); if (opts.tab === 'coll') renderColl(); if (opts.tab === 'decks') renderDecks(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveItems(); });
+/* back online: fill in the cards that were filed without a connection */
+window.addEventListener('online', () => { if (items.some(x => x.pending)) { toast('Back online. Filling in card details…'); backfill(); } });
+async function offlineNote(){
+  let ready = false;
+  try { const c = await caches.open('cs-v1'); ready = (await c.keys()).some(r => r.url.includes('tesseract.js-core')) && !!mtgIx; } catch {}
+  const pend = items.filter(x => x.pending).reduce((t, x) => t + x.qty, 0);
+  $('offNote').textContent = (ready ? 'Offline scanning: ready.' : 'Offline scanning: not saved on this phone yet. Open the app with a connection once or twice and let the text reader load.') + (pend ? ' ' + pend + ' cards are waiting for details.' : '');
+}
 
 (async () => {
   let saved = await idb.get('items');
@@ -2010,6 +2181,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveI
   showNag();
   initOCR();
   try { navigator.storage?.persist?.(); } catch {}
+  try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js'); } catch {}
   if (items.some(x => x.game === 'mtg' && x.meta?.v !== 2)) backfill();
 })();
 }
