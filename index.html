@@ -2311,9 +2311,24 @@ async function loadPreList(){
   } finally { preLoading = false; }
   return preList;
 }
+let lorDecks = null;
+async function loadLorDecks(){
+  if (lorDecks) return lorDecks;
+  try { const r = await fetch('lorcana-decks.json'); if (r.ok) lorDecks = (await r.json()).decks; } catch {}
+  return lorDecks;
+}
 async function showPrecons(){
   const out = $('recent');
-  if (opts.game !== 'mtg') { $('pNote').textContent = 'Precon decks are available for Magic. Switch to Magic at the top.'; return; }
+  if (opts.game === 'lor') {
+    if (!lorDecks) { $('pNote').textContent = 'Loading the list of starter decks…'; await loadLorDecks(); }
+    if (!lorDecks) { $('pNote').innerHTML = '<span class="err">Couldn\'t load the starter deck list.</span> Check your connection and tap Precon deck again.'; return; }
+    const t = norm($('pq').value);
+    const hits = t ? lorDecks.filter(x => norm(x.name + ' ' + x.set + ' ' + x.type + ' ' + x.colors.join(' ')).includes(t)) : lorDecks;
+    $('pNote').textContent = t ? hits.length + ' matches' : 'Every Lorcana starter deck, newest first. Search by name, set or ink.';
+    out.innerHTML = hits.length ? hits.map(x => `<button class="opt prow" data-lor="${esc(x.code)}"><span><div class="n">${esc(x.name)}</div><div class="s">${x.colors.map(c => `<span class="pip" style="background:${LOR_INK[c] || '#999'}"></span>`).join('')} ${esc(x.colors.join(' & '))} · ${esc(x.type === 'Quest' ? 'Illumineer\'s Quest' : x.type === 'Gateway' ? 'Gateway' : 'Starter Deck')} · ${esc(x.set)}</div></span><span>Add</span></button>`).join('')
+      : '<p class="empty">No starter decks match. Try an ink color or set name.</p>';
+    return;
+  }
   if (!preList) { $('pNote').textContent = 'Loading the list of precon decks…'; await loadPreList(); }
   if (!preList) { $('pNote').innerHTML = '<span class="err">Couldn\'t load the precon list.</span> Check your connection and tap Precon deck again.'; return; }
   const t = norm($('pq').value);
@@ -2323,7 +2338,28 @@ async function showPrecons(){
     : '<p class="empty">No products match. Try a shorter word.</p>';
 }
 let pqTimer; $('pq').addEventListener('input', () => { clearTimeout(pqTimer); pqTimer = setTimeout(showPrecons, 150); });
-$('recent').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b && opts.mode === 'pre') openPrecon(b.dataset.f); });
+$('recent').addEventListener('click', e => {
+  if (opts.mode !== 'pre') return;
+  const b = e.target.closest('button[data-f]'); if (b) return openPrecon(b.dataset.f);
+  const l = e.target.closest('button[data-lor]'); if (l) openLorPrecon(l.dataset.lor);
+});
+async function openLorPrecon(code){
+  const x = lorDecks.find(d => d.code === code); if (!x) return;
+  $('preBody').innerHTML = '<h3>' + esc(x.name) + '</h3><p class="note">Loading the card list…</p>';
+  openSheet('preSheet');
+  if (lorState !== 'ready') await loadLor();
+  /* card numbers can carry a letter for variant art (Dalmatian Puppy 4a–4e); names are the fallback */
+  const bySN = new Map(), byName = new Map();
+  const flat = s => norm(String(s).replace(/[’‘]/g, "'"));
+  for (const e of lorById.values()) { bySN.set(e.set + '|' + e.num, e); const k = flat(lorLabel(e)); const o = byName.get(k); if (!o || (o.rel || '') < (e.rel || '')) byName.set(k, e); }
+  const entries = x.cards.map(c => {
+    let e = bySN.get(c.s + '|' + c.n);
+    if (!e) for (const sfx of 'abcdefghij') { e = bySN.get(c.s + '|' + c.n + sfx); if (e) break; }
+    if (!e) e = byName.get(flat(c.nm));
+    return {name:c.nm, qty:c.q, foil:c.f, card:e ? fromLor(e) : null, role:'main', basic:false};
+  });
+  previewPrecon({name:x.name, type:x.type === 'Quest' ? 'Illumineer\'s Quest deck' : x.type === 'Gateway' ? 'Gateway starter deck' : 'Starter Deck', code:x.set, releaseDate:x.date}, entries, false);
+}
 async function openPrecon(file){
   const meta = preList.find(x => x.f === file);
   $('preBody').innerHTML = '<h3>' + esc(meta?.n || 'Precon') + '</h3><p class="note">Loading the card list…</p>';
@@ -2341,15 +2377,18 @@ async function openPrecon(file){
     (j?.data || []).forEach(c => cards.set(c.id, fromScryfall(c)));
   }
   entries.forEach(e => e.card = cards.get(e.sid));
+  previewPrecon(d, entries, true);
+}
+function previewPrecon(d, entries, deckable){
   const cmdrs = entries.filter(e => e.role === 'cmdr' && e.card);
   const total = entries.reduce((t, e) => t + e.qty, 0), nBasic = entries.filter(e => e.basic).reduce((t, e) => t + e.qty, 0);
   const missing = entries.filter(e => !e.card).map(e => e.name);
   const value = entries.reduce((t, e) => t + (e.card ? (e.foil ? e.card.priceFoil || e.card.price : e.card.price) * e.qty : 0), 0);
-  const isDeck = cmdrs.length > 0 || /Deck|Kit/.test(d.type || '');
+  const isDeck = deckable && (cmdrs.length > 0 || /Deck|Kit/.test(d.type || ''));
   const already = decks.some(x => x.title === d.name) || items.some(x => x.loc === d.name + ' deck');
   preDeck = {d, entries, cmdrs};
-  const loc0 = cmdrs.length ? d.name + ' deck' : opts.loc;
-  $('preBody').innerHTML = `<div class="pv"><img src="${esc(cmdrs[0]?.card.imgL || entries.find(e => e.card)?.card.imgL || '')}" alt="">
+  const loc0 = cmdrs.length || !deckable ? d.name + (/deck$/i.test(d.name) ? '' : ' deck') : opts.loc;
+  $('preBody').innerHTML = `<div class="pv"><img src="${esc(cmdrs[0]?.card.imgL || entries.filter(e => e.card).sort((a, b) => (b.foil - a.foil) || (b.card.price - a.card.price))[0]?.card.imgL || '')}" alt="">
     <div><h3>${esc(d.name)}</h3><div class="s">${esc(d.type || '')} · ${esc(d.code || '')} · ${esc((d.releaseDate || '').slice(0, 10))}</div>
     <p class="note">${total} cards${nBasic ? ' (' + nBasic + ' basic lands)' : ''} · about ${money(value)}${cmdrs.length ? '<br>Commander: ' + cmdrs.map(e => esc(e.name)).join(' + ') : ''}</p></div></div>
     ${already ? '<div class="warn">You already added this product once. Adding it again adds a second copy of every card.</div>' : ''}
@@ -2434,6 +2473,7 @@ async function setGame(g){
   if (g === 'mtg') loadMtg(); else loadLor();
   dataMsg();
   if (opts.mode === 'type' && q.value) suggest();
+  $('pq').value = '';
   if (opts.mode === 'pre') showPrecons();
 }
 document.querySelectorAll('.top .seg button').forEach(b => b.onclick = () => { if (opts.game !== b.dataset.g) setGame(b.dataset.g); });
