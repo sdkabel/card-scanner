@@ -67,7 +67,12 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .nag{display:flex;gap:8px;align-items:center;margin:0 12px 8px;padding:8px 10px;border:1px solid var(--gold);border-radius:10px;font-size:14px}
 .nag span{flex:1}
 .nag button{min-height:38px;font-size:14px;flex:none}
-.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,20,18,.92);text-align:center;padding:16px}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,20,18,.92);text-align:center;padding:16px;overflow-y:auto}
+.start .alt{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.start .alt button{min-height:40px;font-size:14px}
+.diag{text-align:left;font-size:13px;line-height:1.5;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px auto 0;max-width:36ch}
+.diag b{color:var(--ink)}
+.camfix{text-align:left;max-width:38ch;margin:8px auto 0}
 .start h2{font-size:28px}
 .start p{color:var(--dim);max-width:32ch;margin:6px auto 14px;font-size:15px}
 .start button{min-width:200px;font-size:18px}
@@ -193,7 +198,10 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
           <h2>Fit the card in the frame</h2>
           <p id="startTip">Put the card's name in the green strip. New cards add themselves; swap to the next card after the beep.</p>
           <button class="pri" id="go">Start camera</button>
-          <p class="note err" id="startErr"></p>
+          <div class="alt"><button id="photoBtn">Take a photo instead</button><button id="camCheck">Camera check</button></div>
+          <div class="note camfix" id="startErr"></div>
+          <div class="diag" id="camDiag" hidden></div>
+          <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
         </div>
       </div>
     </div>
@@ -1088,11 +1096,11 @@ function bandInVideo(narrow, rect){
 const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently:true});
 const out = document.createElement('canvas'), octx = out.getContext('2d');
 let variant = 0;
-function grabBand(v, rect, th0){
-  const r = bandInVideo(v % 2 === 0, rect), TH = th0 || GAMES[opts.game].th, M = 16;
+function grabBand(v, rect, th0, from){
+  const r = from || bandInVideo(v % 2 === 0, rect), TH = th0 || GAMES[opts.game].th, M = 16;
   const w = Math.max(40, Math.round(r.w * TH / r.h)), h = TH, n = w * h;
   work.width = w; work.height = h;
-  wctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  wctx.drawImage(from ? from.img : video, r.x, r.y, r.w, r.h, 0, 0, w, h);
   const img = wctx.getImageData(0, 0, w, h), d = img.data;
   const g = new Uint8Array(n), useMin = !rect && (v === 2 || opts.game === 'lor' && v !== 3);
   for (let i = 0; i < n; i++) { const R = d[i*4], G = d[i*4+1], B = d[i*4+2]; g[i] = useMin ? Math.min(R, G, B) : (R * 299 + G * 587 + B * 114) / 1000 | 0; }
@@ -1147,22 +1155,33 @@ function matchLines(ix, raw){
 }
 
 /* Lorcana: match the name line, then pick the version from the subtitle line */
+/* a line as read, plus versions with stray short bits trimmed from its ends ("ELSA Ta 6 I" → "ELSA") */
+function lineVariants(t){
+  const w = t.split(' ').filter(Boolean), out = new Set([w.join(' ')]);
+  let e = w.length; while (e > 1 && (w[e-1].length <= 2 || /\d/.test(w[e-1]))) out.add(w.slice(0, --e).join(' '));
+  let st = 0; while (st < e - 1 && w[st].length <= 2 && !/\d/.test(w[st])) out.add(w.slice(++st, e).join(' '));
+  return [...out].filter(x => x.replace(/[^A-Za-z]/g, '').length >= 2);
+}
+/* Lorcana: match the name line, then pick the version from the subtitle line */
 function matchLor(raw){
   const lines = raw.split(/\n+/).map(cleanRead).filter(l => l.replace(/[^A-Za-z]/g, '').length >= 2);
   if (!lines.length || !lorNameIx) return null;
   let best = matchIndex(lorIx, lines.join(' '), true);
-  for (let i = 0; i < Math.min(2, lines.length); i++) {
-    const nm = matchIndex(lorNameIx, lines[i]);
+  for (let i = 0; i < Math.min(4, lines.length); i++) {
+    let nm = null;
+    for (const v of lineVariants(lines[i])) { const m = matchIndex(lorNameIx, v); if (m && (!nm || m.sim > nm.sim)) nm = m; }
     if (!nm || nm.sim < .75) continue;
     const vers = lorVersions.get(nm.e.label) || [];
     if (vers.length === 1) { const r = {e:{label:vers[0].label}, sim:nm.sim}; if (!best || r.sim > best.sim) best = r; continue; }
-    const vt = norm(lines.slice(i + 1).join(' '));
     let vb = null;
-    if (vt.replace(/[^a-z]/g, '').length >= 3) for (const v of vers) {
-      const k = norm(v.version); if (!k) continue;
-      let sim = 1 - lev(vt, k) / Math.max(vt.length, k.length);
-      if (vt.length > k.length + 2) sim = Math.max(sim, 1 - lev(vt.slice(0, k.length), k) / k.length);
-      if (!vb || sim > vb.sim) vb = {v, sim};
+    for (const vl of [lines[i + 1], lines.slice(i + 1, i + 3).join(' ')].filter(Boolean)) for (const vv of lineVariants(vl)) {
+      const vt = norm(vv); if (vt.replace(/[^a-z]/g, '').length < 3) continue;
+      for (const v of vers) {
+        const k = norm(v.version); if (!k) continue;
+        let sim = 1 - lev(vt, k) / Math.max(vt.length, k.length);
+        if (vt.length > k.length + 2) sim = Math.max(sim, 1 - lev(vt.slice(0, k.length), k) / k.length);
+        if (!vb || sim > vb.sim) vb = {v, sim};
+      }
     }
     const r = vb && vb.sim >= .6 ? {e:{label:vb.v.label}, sim:Math.min(nm.sim, .45 + vb.sim / 2)} : {ambiguous:nm.e.label, e:{label:nm.e.label}, sim:.74};
     if (!best || r.sim > best.sim || (r.ambiguous && best.sim < .72)) best = r;
@@ -1345,32 +1364,165 @@ function beep(){
   try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.18, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .12); o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .13); } catch {}
 }
 const status = html => { $('status').innerHTML = html; };
+let lastCamErr = null;
 $('go').onclick = async () => {
-  $('startErr').textContent = '';
-  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
-  if (!navigator.mediaDevices?.getUserMedia) { $('startErr').textContent = 'This browser can\'t open the camera here. Open the page in Safari or Chrome.'; return; }
-  if (!await openCamera(opts.camId)) { $('startErr').textContent = 'Camera access was refused. Allow the camera for this site in your browser settings, then try again.'; return; }
+  $('startErr').textContent = ''; $('camDiag').hidden = true;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { $('startErr').innerHTML = camHelp('Unsupported'); return; }
+  $('go').disabled = true; $('go').textContent = 'Opening camera…';
+  const camErr = await openCamera(opts.camId);
+  $('go').disabled = false; $('go').textContent = 'Start camera';
+  if (camErr) { $('startErr').innerHTML = camHelpFull(camErr); return; }
   $('start').hidden = true; camOn = true; $('pause').disabled = false;
   keepAwake(); listCameras();
   if (ocrState === 'ready') { $('snap').disabled = false; status(dataNote || 'Looking for a card…'); }
   else { if (ocrState === 'failed') { ocrState = 'idle'; initOCR(); } showOcr(); }
   loop();
 };
+/* getUserMedia with a time limit: on some phones it never answers when something is wrong */
+function gum(v){
+  return Promise.race([navigator.mediaDevices.getUserMedia({audio:false, video:v}),
+    new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('The camera did not answer'), {name:'TimeoutError'})), 12000))]);
+}
+const waitFrames = ms => new Promise(r => { const t0 = Date.now(); (function chk(){ if (video.videoWidth && video.readyState >= 2) return r(true); if (Date.now() - t0 > ms) return r(false); setTimeout(chk, 100); })(); });
+/* Try the camera several ways, from the best picture to "any camera at all", and keep the first that shows a picture. */
 async function openCamera(id){
   const size = {width:{ideal:1920}, height:{ideal:1080}};
-  const tries = id ? [{deviceId:{exact:id}, ...size}, {facingMode:{ideal:'environment'}, ...size}] : [{facingMode:{ideal:'environment'}, ...size}];
-  let st = null;
-  for (const v of tries) { try { st = await navigator.mediaDevices.getUserMedia({audio:false, video:v}); break; } catch {} }
-  if (!st) return false;
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = st; video.srcObject = stream; video.play().catch(() => {});
+  const tries = [];
+  if (id) tries.push({deviceId:{exact:id}, ...size});
+  tries.push({facingMode:{ideal:'environment'}, ...size}, {facingMode:{ideal:'environment'}}, true);
+  const blocked = e => e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  let err = null;
+  const attempt = async v => {
+    let st;
+    try { st = await gum(v); } catch (e) { err = lastCamErr = e; return false; }
+    stream = st; video.srcObject = st; video.muted = true;
+    try { await video.play(); } catch {}
+    if (await waitFrames(5000)) return true;
+    st.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null;
+    err = lastCamErr = Object.assign(new Error('The camera opened but showed no picture'), {name:'NoFrames'});
+    return false;
+  };
+  let ok = false;
+  for (const v of tries) { if (await attempt(v)) { ok = true; break; } if (blocked(err)) break; }
+  if (!ok && !blocked(err)) {
+    try { for (const d of (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput')) if (await attempt({deviceId:{exact:d.deviceId}})) { ok = true; break; } } catch {}
+  }
+  if (!ok) return err?.name || 'Error';
+  lastCamErr = null;
   track = stream.getVideoTracks()[0];
   track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(() => {});
   torchOn = false; $('torch').classList.remove('on');
   try { $('torch').hidden = !track.getCapabilities?.().torch; } catch { $('torch').hidden = true; }
   mPrev = null; stillSince = 0;
-  return true;
+  return null;
 }
+/* plain instructions for each way the camera can fail to open */
+function camHelp(name){
+  const android = /Android/i.test(navigator.userAgent), ios = /iPhone|iPad/i.test(navigator.userAgent);
+  const inApp = /FBAN|FBAV|Instagram|Messenger|Line\/|wv\)/i.test(navigator.userAgent);
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    if (ios) return 'The camera is blocked for this site. In Safari, tap the "aA" button in the address bar → Website Settings → Camera → Allow, then tap Start camera again. If that is already set, open the iPhone Settings app → Safari → Camera → Allow.';
+    if (android) return 'The camera is blocked. Two places to check:<br>1. In Chrome, tap the icon left of the web address → Permissions → Camera → Allow.<br>2. In the phone\'s Settings app → Apps → Chrome → Permissions → Camera → Allow while using the app.<br>Then reload this page and tap Start camera.';
+    return 'The camera is blocked for this site. Allow it in your browser\'s site settings, then reload the page.';
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') return 'Another app is using the camera. Fully close Messenger, the camera app and any video-call apps (swipe them away from recent apps), then tap Start camera again.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No usable camera was found. If the phone has several cameras, open the menu and try Switch camera lens.';
+  if (name === 'TimeoutError' || name === 'NoFrames') return 'The camera started but no picture came through. Close other apps that use the camera, restart the phone if it keeps happening, then tap Start camera again.';
+  if (name === 'Unsupported') return 'This browser can\'t open the camera on this page.' + (inApp ? ' Open the page in Chrome or Safari.' : ' Update the browser, or open the page in Chrome or Safari.');
+  return 'The camera didn\'t open (' + esc(name) + ').' + (inApp ? ' Try opening this page in Chrome or Safari.' : ' Reload the page and try again.');
+}
+function camHelpFull(name){
+  return '<p class="err" style="margin:0 0 4px">' + camHelp(name) + '</p><p style="margin:4px 0 0">Or tap <b>Take a photo instead</b>: it uses the phone\'s camera app, so it works even when the browser can\'t open the camera. <b>Camera check</b> shows what is wrong.</p>';
+}
+async function camPermission(){ try { return (await navigator.permissions.query({name:'camera'})).state; } catch { return 'unknown'; } }
+/* plain-language report of everything the app can see about the camera */
+async function camCheck(){
+  const ua = navigator.userAgent, perm = await camPermission();
+  let n = '?'; try { n = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length; } catch {}
+  const inApp = /FBAN|FBAV|Instagram|Messenger|Line\/|wv\)/i.test(ua);
+  const browser = inApp ? 'In-app browser (Messenger, Facebook or similar)' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'Unknown';
+  const rows = [['Browser', browser], ['Secure page (https)', window.isSecureContext ? 'Yes' : 'No'], ['Camera supported', navigator.mediaDevices?.getUserMedia ? 'Yes' : 'No'],
+    ['Camera permission for this site', {granted:'Allowed', denied:'Blocked', prompt:'Not decided yet (Chrome will ask)'}[perm] || 'Unknown'], ['Cameras found', String(n)],
+    ['Last camera error', lastCamErr ? lastCamErr.name + (lastCamErr.message ? ': ' + lastCamErr.message : '') : 'None'], ['Text reader', ocrState === 'ready' ? 'Ready' : ocrState]];
+  let verdict = 'Everything looks fine. Tap Start camera.';
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) verdict = camHelp('Unsupported');
+  else if (perm === 'denied' || /NotAllowed|Security/.test(lastCamErr?.name || '')) verdict = camHelp('NotAllowedError');
+  else if (n === 0) verdict = camHelp('NotFoundError');
+  else if (lastCamErr) verdict = camHelp(lastCamErr.name);
+  const report = rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\nDevice: ' + ua;
+  $('camDiag').innerHTML = rows.map(r => esc(r[0]) + ': <b>' + esc(r[1]) + '</b>').join('<br>') + '<p style="margin:8px 0">' + verdict + '</p><button id="copyDiag" style="min-height:36px">Copy these details</button>';
+  $('camDiag').hidden = false;
+  $('copyDiag').onclick = async () => { try { await navigator.clipboard.writeText(report); toast('Copied. Paste it to Claude or a friend.'); } catch { toast('Copy was blocked'); } };
+}
+$('camCheck').onclick = camCheck;
+
+/* ---- Take a photo instead: the phone's own camera app takes the picture, then the app reads it ---- */
+$('photoBtn').onclick = () => $('photoIn').click();
+$('photoIn').onchange = async () => { const f = $('photoIn').files[0]; $('photoIn').value = ''; if (f) await scanPhoto(f); };
+async function photoCanvas(file){
+  let src;
+  try { src = await createImageBitmap(file, {imageOrientation:'from-image'}); }
+  catch { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight, k = Math.min(1, 1600 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+async function scanPhoto(file){
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  if (ocrState !== 'ready') { toast('The text reader is still loading. Try again in a moment.'); return; }
+  const ix = opts.game === 'mtg' ? mtgIx : lorIx;
+  if (!ix) { toast('The card list is still downloading. Try again in a moment.'); return; }
+  $('startErr').innerHTML = '<b>Reading the photo…</b>'; status('Reading the photo…');
+  let text = '';
+  try {
+    const c = await photoCanvas(file);
+    await worker.setParameters({tessedit_char_whitelist:'', tessedit_pageseg_mode:'3'});
+    text = (await worker.recognize(c)).data.text || '';
+  } catch (e) { console.warn(e); }
+  finally { await setGameParams(); }
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(l => l.replace(/[^A-Za-z]/g, '').length >= 3);
+  /* 1. read the name strip the way the live camera does, assuming the card fills most of the photo */
+  let found = null;
+  try {
+    const c = await photoCanvas(file), W = c.width, H = c.height, lor = opts.game === 'lor';
+    for (const f of [.9, .8, .7]) {
+      let cw = W * f, ch = cw * 88 / 63; if (ch > H * .97) { ch = H * .97; cw = ch * 63 / 88; }
+      const bx = (W - cw) / 2, by = (H - ch) / 2;
+      const strip = lor ? {img:c, x:bx + .02 * cw, y:by + .5 * ch, w:.88 * cw, h:.16 * ch} : {img:c, x:bx + .03 * cw, y:by + .005 * ch, w:.78 * cw, h:.12 * ch};
+      for (const v of [0, 2]) {
+        const {data} = await worker.recognize(grabBand(v, null, lor ? 190 : 150, strip));
+        const m = lor ? matchLor(data.text || '') : matchLines(ix, data.text || '');
+        if (m && !m.ambiguous && (!found || m.sim > found.sim)) found = m;
+        else if (m?.ambiguous && !found) found = m;
+      }
+      if (found && !found.ambiguous && found.sim >= .92) break;
+    }
+  } catch (e) { console.warn(e); }
+  if (found && (found.ambiguous ? found.sim < .74 : found.sim < .84)) found = null;
+  /* 2. otherwise the first line from the top of the whole photo that matches a real card name well */
+  for (let i = 0; i < Math.min(lines.length, 14) && !found; i++) {
+    const m = opts.game === 'mtg' ? matchLines(ix, lines[i]) : matchLor(lines.slice(i, i + 2).join('\n'));
+    if (m && (m.ambiguous ? m.sim >= .74 : m.sim >= .84)) found = m;
+  }
+  if (!found) { $('startErr').innerHTML = '<p class="err">Couldn\'t find a card name in that photo.</p>Fill the photo with the card, keep it flat and avoid glare, then try again. You can also use Type names.'; status('Couldn\'t read that photo.'); return; }
+  if (found.ambiguous) { $('startErr').textContent = ''; return pickVersion(found.ambiguous); }
+  const label = found.e.label, tail = text.split(/\n+/).map(l => l.trim()).filter(Boolean).slice(-4).join('\n');
+  let card = null, exact = true;
+  if (opts.exact && !found.e.fid) {
+    const list = opts.game === 'lor' ? (lorByLabel.get(label) || []).map(fromLor) : await mtgPrints(label);
+    if (list.length) { const pr = (opts.game === 'mtg' ? matchPrinting : matchLorPrinting)(list, tail); exact = !!pr || list.length === 1; card = Object.assign({}, pr || prefPrinting(list) || list[0]); }
+  }
+  if (!card) card = await cardFor(opts.game, label, found.e.fid) || pendingCard(opts.game, label, found.e.fid);
+  if (!card) { $('startErr').innerHTML = '<p class="err">Found ' + esc(label) + ' but couldn\'t load it. Check your connection.</p>'; return; }
+  lastAdded = null; scanned(card, exact);
+  const it = lastIt;
+  $('startErr').innerHTML = '<b style="color:var(--mint)">Added ' + esc(it.name) + (it.qty > 1 ? ' (now ' + it.qty + ')' : '') + '</b> · ' + esc(it.setName || '') + (exact ? '' : ' (set is a guess: tap the card in the list to change it)') + '<br>Tap Take a photo instead for the next card.';
+  toast('Added ' + it.name + ' from photo');
+}
+
 /* phones with several rear lenses: let the person pick the one that focuses best up close */
 let cams = [];
 async function listCameras(){
@@ -1387,8 +1539,8 @@ $('camSw').onclick = async () => {
   if (cams.length < 2) return;
   const cur = track?.getSettings?.().deviceId, i = cams.findIndex(d => d.deviceId === cur);
   const next = cams[(i + 1) % cams.length];
-  if (await openCamera(next.deviceId)) { opts.camId = next.deviceId; saveOpts(); await listCameras(); toast('Switched camera lens'); }
-  else toast('Couldn\'t open that lens');
+  if (!await openCamera(next.deviceId)) { opts.camId = next.deviceId; saveOpts(); await listCameras(); toast('Switched camera lens'); }
+  else { await openCamera(cur); toast('Couldn\'t open that lens'); }
 };
 let wake = null;
 async function keepAwake(){ try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
@@ -2180,6 +2332,7 @@ async function offlineNote(){
   setTab(opts.tab || 'scan');
   showNag();
   initOCR();
+  camPermission().then(p => { if (p === 'denied') $('startErr').innerHTML = camHelpFull('NotAllowedError'); });
   try { navigator.storage?.persist?.(); } catch {}
   try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js'); } catch {}
   if (items.some(x => x.game === 'mtg' && x.meta?.v !== 2)) backfill();
