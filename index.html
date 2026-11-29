@@ -48,7 +48,12 @@ main{flex:1;display:flex;min-height:0}
 .nav button svg{width:22px;height:22px}
 .nav button[aria-pressed=true]{color:var(--mint)}
 .modes{margin:0 12px 8px}
-.modes.seg{grid-template-columns:1fr 1fr}
+.modes.seg{grid-template-columns:1fr 1fr 1fr}
+.modes.seg button{padding:0 6px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:6px;min-height:56px;padding:6px 12px}
+.prow .s{white-space:normal}
+.pv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.pv img{width:100%;border-radius:6px;background:var(--bg)}
 .cam{position:relative;flex:0 0 auto;height:min(40vh,40dvh,470px);background:#000;overflow:hidden}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .guide{position:absolute;border:2px solid rgba(255,255,255,.85);border-radius:4.5%/3.2%;box-shadow:0 0 0 200vmax rgba(0,0,0,.5);transition:border-color .15s}
@@ -185,8 +190,9 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <!-- ============ SCAN ============ -->
 <section class="tab" id="tabScan">
   <div class="modes seg" role="group" aria-label="How to add cards">
-    <button id="mScan">Scan with camera</button>
+    <button id="mScan">Camera</button>
     <button id="mType">Type names</button>
+    <button id="mPre">Precon deck</button>
   </div>
   <div id="scanView">
     <div class="cam" id="cam">
@@ -211,6 +217,10 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
       <button class="icon" id="pause" aria-label="Pause scanning" disabled><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
       <button class="snap pri" id="snap" disabled>Scan now</button>
     </div>
+  </div>
+  <div class="typebox" id="preView" hidden>
+    <input id="pq" type="search" placeholder="Search precons, e.g. Avengers" aria-label="Search preconstructed decks" autocomplete="off" spellcheck="false">
+    <p class="note" id="pNote" style="margin:6px 2px 0"></p>
   </div>
   <div class="typebox" id="typeView" hidden>
     <input id="q" type="text" placeholder="Start typing a card name" enterkeyhint="done" aria-label="Card name" autocomplete="off" autocapitalize="words" spellcheck="false">
@@ -322,6 +332,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <div id="filterBody"></div>
   <div class="btns"><button id="fReset">Clear filters</button><button class="pri" data-close>Show cards</button></div>
 </div></div>
+<div class="sheet" id="preSheet"><div id="preBody"></div></div>
 <div class="sheet" id="swapSheet"><div id="swapBody"></div></div>
 <div class="sheet" id="deckPickSheet"><div id="deckPickBody"></div></div>
 <div class="sheet" id="pullSheet"><div>
@@ -621,6 +632,13 @@ function showNag(){
 }
 function undo(){
   const h = undoStack.pop(); if (!h) return;
+  if (h.type === 'batch') {
+    for (const it of h.added) { items = items.filter(x => x !== it); const i = session.indexOf(it); if (i >= 0) session.splice(i, 1); }
+    for (const [it, n] of h.incs) if (items.includes(it)) it.qty -= n;
+    if (h.deckId) { decks = decks.filter(d => d.id !== h.deckId); saveDecks(); }
+    lastAdded = null; lastIt = null; $('pile').hidden = true; saveItems(); renderScanList(); collDirty = decksDirty = true; renderAll();
+    toast('Removed ' + h.name); return;
+  }
   const it = items.find(x => keyOf(x) === h.key); if (!it) return renderScanList();
   if (h.type === 'inc' && it.qty > 1) it.qty--;
   else { items = items.filter(x => x !== it); const i = session.indexOf(it); if (i >= 0) session.splice(i, 1); }
@@ -972,6 +990,7 @@ function updateScanBar(){
    Scan tab: session list
    ===================================================================== */
 function renderScanList(flashKey){
+  if (opts.mode === 'pre' && opts.tab === 'scan') { $('undo').disabled = !undoStack.length; return; }
   const list = session.filter(x => x.game === opts.game && items.includes(x));
   const n = list.reduce((s, x) => s + x.qty, 0);
   $('sesCount').textContent = 'This session: ' + n + (n === 1 ? ' card' : ' cards');
@@ -1935,7 +1954,7 @@ function renderDeck(){
   let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All commanders</button></div>
     <div class="dhead"><img src="${esc(cmdr?.imgL || cmdr?.img || '')}" alt="">
       <div><h2 style="font-size:28px">${esc(d.title)}</h2>
-        <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} ${d.score == null ? 'From Claude' : 'Deck score <b style="color:var(--gold)">' + d.score + '</b>'}</div>
+        <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} ${d.score == null ? (d.fromPrecon ? 'Precon as printed (' + esc(d.fromPrecon) + ')' : 'From Claude') : 'Deck score <b style="color:var(--gold)">' + d.score + '</b>'}</div>
         ${d.themes?.length || d.tribes?.length ? `<p class="note">Plays around: ${esc([...(d.tribes || []).map(t => cap(t) + ' creatures'), ...(d.themes || [])].join(', '))}</p>` : ''}
         ${d.partner ? '<p class="note">Second commander: <b>' + esc(d.partner) + '</b>' + (partner ? ' · ' + esc(copyFor(d, d.partner)?.loc || 'Unsorted') : ' · not in your collection') + '</p>' : ''}
         <div class="stats"><div><b>${total}</b>cards</div><div><b>${avg}</b>avg mana value</div><div><b>${money(value)}</b>value</div></div>
@@ -2275,14 +2294,123 @@ async function backfill(all){
 }
 
 /* =====================================================================
+   Precon decks: add a whole preconstructed product at once (Magic, data from MTGJSON)
+   ===================================================================== */
+const MTGJSON = 'https://mtgjson.com/api/v5/';
+const SKIP_TYPES = new Set(['MTGO Redemption', 'Arena Starter Deck', 'Shandalar Enemy Deck', 'Sample Deck', 'Demo Deck', 'Pioneer Challenger Deck Stub']);
+let preList = null, preLoading = false, preDeck = null;
+async function loadPreList(){
+  if (preList || preLoading) return preList;
+  preLoading = true;
+  try {
+    let c = await idb.get('preList');
+    if (!c || Date.now() - c.t > 7 * DAY) {
+      try { const r = await fetch(MTGJSON + 'DeckList.json'); if (r.ok) { const j = await r.json(); c = {t:Date.now(), list:(j.data || []).filter(x => !SKIP_TYPES.has(x.type)).map(x => ({f:x.fileName, n:x.name, ty:x.type, d:x.releaseDate, c:x.code}))}; idb.set('preList', c); } } catch {}
+    }
+    preList = c ? c.list.sort((a, b) => (b.d || '').localeCompare(a.d || '')) : null;
+  } finally { preLoading = false; }
+  return preList;
+}
+async function showPrecons(){
+  const out = $('recent');
+  if (opts.game !== 'mtg') { $('pNote').textContent = 'Precon decks are available for Magic. Switch to Magic at the top.'; return; }
+  if (!preList) { $('pNote').textContent = 'Loading the list of precon decks…'; await loadPreList(); }
+  if (!preList) { $('pNote').innerHTML = '<span class="err">Couldn\'t load the precon list.</span> Check your connection and tap Precon deck again.'; return; }
+  const t = norm($('pq').value);
+  const hits = (t ? preList.filter(x => norm(x.n + ' ' + x.c + ' ' + x.ty).includes(t)) : preList.filter(x => x.ty === 'Commander Deck')).slice(0, 40);
+  $('pNote').textContent = t ? hits.length + (hits.length === 40 ? '+' : '') + ' matches' : 'Newest Commander precons. Search for any product: Commander decks, Secret Lairs, Starter Kits, Challenger decks and more.';
+  out.innerHTML = hits.length ? hits.map(x => `<button class="opt prow" data-f="${esc(x.f)}"><span><div class="n">${esc(x.n)}</div><div class="s">${esc(x.ty)} · ${esc(x.c)} · ${esc((x.d || '').slice(0, 4))}</div></span><span>Add</span></button>`).join('')
+    : '<p class="empty">No products match. Try a shorter word.</p>';
+}
+let pqTimer; $('pq').addEventListener('input', () => { clearTimeout(pqTimer); pqTimer = setTimeout(showPrecons, 150); });
+$('recent').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b && opts.mode === 'pre') openPrecon(b.dataset.f); });
+async function openPrecon(file){
+  const meta = preList.find(x => x.f === file);
+  $('preBody').innerHTML = '<h3>' + esc(meta?.n || 'Precon') + '</h3><p class="note">Loading the card list…</p>';
+  openSheet('preSheet');
+  let d;
+  try { const r = await fetch(MTGJSON + 'decks/' + encodeURIComponent(file) + '.json'); d = r.ok ? (await r.json()).data : null; } catch {}
+  if (!d) { $('preBody').innerHTML = '<h3>' + esc(meta?.n || '') + '</h3><p class="note err">Couldn\'t load this deck. Check your connection.</p><div class="btns"><button data-close>Close</button></div>'; return; }
+  const entries = [];
+  const push = (list, role) => (list || []).forEach(c => entries.push({name:c.name, qty:c.count || 1, foil:!!c.isFoil, sid:c.identifiers?.scryfallId, role, basic:/Basic/.test(c.type || '') && /Land/.test(c.type || '')}));
+  push(d.commander, 'cmdr'); push(d.mainBoard, 'main'); push(d.sideBoard, 'side');
+  const ids = [...new Set(entries.map(e => e.sid).filter(Boolean))], cards = new Map();
+  for (let i = 0; i < ids.length; i += 75) {
+    $('preBody').querySelector('.note').textContent = 'Loading card details… ' + Math.min(i + 75, ids.length) + ' of ' + ids.length;
+    const j = await api('https://api.scryfall.com/cards/collection', {identifiers:ids.slice(i, i + 75).map(id => ({id}))});
+    (j?.data || []).forEach(c => cards.set(c.id, fromScryfall(c)));
+  }
+  entries.forEach(e => e.card = cards.get(e.sid));
+  const cmdrs = entries.filter(e => e.role === 'cmdr' && e.card);
+  const total = entries.reduce((t, e) => t + e.qty, 0), nBasic = entries.filter(e => e.basic).reduce((t, e) => t + e.qty, 0);
+  const missing = entries.filter(e => !e.card).map(e => e.name);
+  const value = entries.reduce((t, e) => t + (e.card ? (e.foil ? e.card.priceFoil || e.card.price : e.card.price) * e.qty : 0), 0);
+  const isDeck = cmdrs.length > 0 || /Deck|Kit/.test(d.type || '');
+  const already = decks.some(x => x.title === d.name) || items.some(x => x.loc === d.name + ' deck');
+  preDeck = {d, entries, cmdrs};
+  const loc0 = cmdrs.length ? d.name + ' deck' : opts.loc;
+  $('preBody').innerHTML = `<div class="pv"><img src="${esc(cmdrs[0]?.card.imgL || entries.find(e => e.card)?.card.imgL || '')}" alt="">
+    <div><h3>${esc(d.name)}</h3><div class="s">${esc(d.type || '')} · ${esc(d.code || '')} · ${esc((d.releaseDate || '').slice(0, 10))}</div>
+    <p class="note">${total} cards${nBasic ? ' (' + nBasic + ' basic lands)' : ''} · about ${money(value)}${cmdrs.length ? '<br>Commander: ' + cmdrs.map(e => esc(e.name)).join(' + ') : ''}</p></div></div>
+    ${already ? '<div class="warn">You already added this product once. Adding it again adds a second copy of every card.</div>' : ''}
+    ${missing.length ? '<p class="note err">' + missing.length + ' cards couldn\'t be looked up and will be skipped: ' + esc(missing.slice(0, 5).join(', ')) + '</p>' : ''}
+    <h4>Store the cards in</h4><input type="text" id="preLoc" value="${esc(loc0)}" style="width:100%">
+    ${isDeck ? `<label class="line">Save it as a deck too <input type="checkbox" id="preSave" ${cmdrs.length ? 'checked' : ''}></label>` : ''}
+    ${nBasic ? '<label class="line">Add the basic lands to my collection <input type="checkbox" id="preBasics"></label>' : ''}
+    <label class="line">Show the cards in the list below <input type="checkbox" id="preShow" checked></label>
+    <div class="btns"><button data-close>Cancel</button><button class="pri" id="preGo">Add ${total - nBasic} cards</button></div>`;
+  const upd = () => { const nb = $('preBasics')?.checked; $('preGo').textContent = 'Add ' + (nb ? total : total - nBasic) + ' cards'; };
+  $('preBasics')?.addEventListener('change', upd);
+  $('preGo').onclick = () => addPrecon($('preLoc').value.trim() || 'Unsorted', !!$('preSave')?.checked, !!$('preBasics')?.checked, $('preShow').checked);
+}
+function addPrecon(loc, saveDeck, withBasics, show){
+  const {d, entries, cmdrs} = preDeck;
+  if (!opts.locs.includes(loc)) { opts.locs.push(loc); saveOpts(); }
+  const added = [], incs = [];
+  let n = 0;
+  for (const e of entries) {
+    if (!e.card || (e.basic && !withBasics)) continue;
+    const it = Object.assign({}, e.card, {foil:e.foil, qty:e.qty, loc, added:Date.now(), sure:true});
+    const found = items.find(x => keyOf(x) === keyOf(it));
+    if (found) { found.qty += e.qty; incs.push([found, e.qty]); if (show && !session.includes(found)) session.unshift(found); }
+    else { items.unshift(it); added.push(it); if (show) session.unshift(it); }
+    n += e.qty;
+  }
+  let deckId = null;
+  if (saveDeck) {
+    const heads2 = cmdrs.map(e => e.card.name);
+    const basics = {}, cards = [], seen = new Set(heads2);
+    for (const e of entries) {
+      if (e.role !== 'main' || !e.card) continue;
+      if (e.basic) { const k = Object.keys(BASIC_NAME).find(k => BASIC_NAME[k] === e.card.name) || 'C'; basics[k] = (basics[k] || 0) + e.qty; continue; }
+      if (seen.has(e.card.name)) continue; seen.add(e.card.name);
+      cards.push({name:e.card.name, sec:secOf(e.card)});
+    }
+    deckId = 'd' + Date.now();
+    const deck = {id:deckId, title:d.name, cmdr:heads2[0] || d.name, ...(heads2[1] ? {partner:heads2[1]} : {}), cards, basics, score:null, warn:[], themes:[], tribes:[], fromPrecon:d.code, missing:[]};
+    decks.push(deck); saveDecks();
+  }
+  undoStack.push({type:'batch', added, incs, deckId, name:d.name});
+  opts.sinceBackup = (opts.sinceBackup || 0) + n; saveOpts(); showNag();
+  saveItems(); collDirty = decksDirty = true;
+  closeSheet('preSheet');
+  if (opts.mode === 'pre') setMode('scan'); else renderScanList();
+  renderScanList();
+  toast('Added ' + n + ' cards to ' + loc + (saveDeck ? ' and saved the deck' : '') + '. Undo removes them all.');
+}
+
+/* =====================================================================
    Tabs, game switch, startup
    ===================================================================== */
 function setMode(m){
   opts.mode = m; saveOpts();
-  $('mScan').setAttribute('aria-pressed', m === 'scan'); $('mType').setAttribute('aria-pressed', m === 'type');
-  $('scanView').hidden = m !== 'scan'; $('typeView').hidden = m !== 'type';
-  if (m === 'type') { q.focus(); suggest(); } else { sug.hidden = true; requestAnimationFrame(layout); }
+  $('mScan').setAttribute('aria-pressed', m === 'scan'); $('mType').setAttribute('aria-pressed', m === 'type'); $('mPre').setAttribute('aria-pressed', m === 'pre');
+  $('scanView').hidden = m !== 'scan'; $('typeView').hidden = m !== 'type'; $('preView').hidden = m !== 'pre';
+  if (m === 'type') { q.focus(); suggest(); } else sug.hidden = true;
+  if (m === 'scan') requestAnimationFrame(layout);
+  if (m === 'pre') showPrecons();
 }
+$('mPre').onclick = () => setMode('pre');
 $('mScan').onclick = () => setMode('scan');
 $('mType').onclick = () => setMode('type');
 function setTab(t){
@@ -2306,6 +2434,7 @@ async function setGame(g){
   if (g === 'mtg') loadMtg(); else loadLor();
   dataMsg();
   if (opts.mode === 'type' && q.value) suggest();
+  if (opts.mode === 'pre') showPrecons();
 }
 document.querySelectorAll('.top .seg button').forEach(b => b.onclick = () => { if (opts.game !== b.dataset.g) setGame(b.dataset.g); });
 function renderAll(){ renderScanList(); if (opts.tab === 'coll') renderColl(); if (opts.tab === 'decks') renderDecks(); }
@@ -2327,7 +2456,7 @@ async function offlineNote(){
   if (!opts.locs.includes(opts.loc)) opts.locs.unshift(opts.loc);
   if (!['mtg', 'lor'].includes(opts.game)) opts.game = 'mtg';
   if (typeof opts.pile !== 'object') opts.pile = {mtg:'off', lor:'off'};
-  setMode(opts.mode === 'type' ? 'type' : 'scan');
+  setMode(['type', 'pre'].includes(opts.mode) ? opts.mode : 'scan');
   await setGame(opts.game);
   setTab(opts.tab || 'scan');
   showNag();
