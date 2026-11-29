@@ -662,41 +662,63 @@ const mtgColorKey = c => /\bLand\b/.test(front(c.meta?.type)) ? 'L' : (c.meta?.c
 const MTG_TYPES = ['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment'];
 const LOR_TYPES = ['Character','Action','Song','Item','Location'];
 const valueTier = p => p >= 10 ? '$10 and up' : p >= 2 ? '$2 to $10' : p >= .5 ? '50¢ to $2' : 'Bulk (under 50¢)';
-/* a deck's commander, plus its partner or Background when it has one */
-const heads = d => d.partner ? [d.cmdr, d.partner] : [d.cmdr];
-const deckCI = d => new Set(heads(d).flatMap(n => findCard(n)?.meta?.ci || []));
-const deckOf = c => decks.find(d => heads(d).includes(c.name) || d.cards.some(x => x.name === c.name))?.title;
-/* ---- Decks and physical copies ----
-   A deck lists card names. Each deck that lists a card claims one physical copy of it:
-   first a copy stored in a place named after the deck ("Sidar deck"), then any other free copy.
-   Every collection row can therefore say which deck its copies are in and how many are free. */
-const deckSize = d => heads(d).length + d.cards.length + Object.values(d.basics || {}).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => !heads(d).includes(n)).length;
-const decksWith = name => decks.filter(d => heads(d).includes(name) || d.cards.some(x => x.name === name));
-const ownedQty = name => items.reduce((t, x) => t + (x.game === 'mtg' && x.name === name ? x.qty : 0), 0);
+/* ---- Decks (Magic and Lorcana) and physical copies ----
+   A Magic deck has a commander (plus a partner or Background) and one copy of each other card.
+   A Lorcana deck has no commander, up to 4 copies of each card and at most two inks.
+   Each copy a deck lists claims one physical copy: first one stored in a place named after the deck
+   ("Sidar deck"), then any other free copy. Every collection row can therefore say which deck its copies are in. */
+const dGame = d => d.game || 'mtg';
+const isLorDeck = d => dGame(d) === 'lor';
+const heads = d => isLorDeck(d) ? [] : d.partner ? [d.cmdr, d.partner] : [d.cmdr];
+const cq = x => x.qty || 1;
+const qtyIn = (d, name) => (heads(d).includes(name) ? 1 : 0) + (d.cards.find(x => x.name === name) ? cq(d.cards.find(x => x.name === name)) : 0);
+const gameDecks = (g = opts.game) => decks.filter(d => dGame(d) === g);
+const findCard = (n, g = opts.game) => items.find(x => x.game === g && x.name === n);
+const deckCI = d => new Set(heads(d).flatMap(n => findCard(n, 'mtg')?.meta?.ci || []));
+const cardInks = c => (c?.meta?.inks?.length ? c.meta.inks : [c?.meta?.ink]).filter(Boolean);
+const deckInks = d => new Set(d.cards.flatMap(x => cardInks(findCard(x.name, 'lor'))));
+const deckOf = c => decks.find(d => dGame(d) === c.game && qtyIn(d, c.name))?.title;
+const deckSize = d => heads(d).length + d.cards.reduce((t, x) => t + cq(x), 0) + Object.values(d.basics || {}).reduce((a, b) => a + b, 0) + (d.missing || []).filter(n => !heads(d).includes(n)).length;
+const decksWith = (name, g = opts.game) => decks.filter(d => dGame(d) === g && qtyIn(d, name));
+const copiesInDecks = (name, g = opts.game) => decksWith(name, g).reduce((t, d) => t + qtyIn(d, name), 0);
+const ownedQty = (name, g = opts.game) => items.reduce((t, x) => t + (x.game === g && x.name === name ? x.qty : 0), 0);
+const LOR_SECS = ['Characters', 'Actions', 'Songs', 'Items', 'Locations', 'Other'];
+function lorSec(c){
+  const t = c?.meta?.type || '';
+  return /Song/.test(t) ? 'Songs' : /Character/.test(t) ? 'Characters' : /Action/.test(t) ? 'Actions' : /Item/.test(t) ? 'Items' : /Location/.test(t) ? 'Locations' : 'Other';
+}
 function secOf(card){
+  if (card.game === 'lor') return lorSec(card);
   const i = info(card), r = ['ramp', 'removal', 'wipe', 'draw'].find(k => i.roles.has(k));
   return i.land ? 'Lands' : r ? ROLE_NAMES[r] : i.creature ? 'Creatures' : 'Other spells';
 }
 function locMatches(loc, d){
   const lw = new Set(norm(loc).split(' '));
-  return norm(d.title + ' ' + d.cmdr.split(',')[0]).split(' ').some(w => w.length >= 4 && w !== 'deck' && lw.has(w));
+  return norm(d.title + ' ' + (isLorDeck(d) ? '' : d.cmdr.split(',')[0])).split(' ').some(w => w.length >= 4 && w !== 'deck' && lw.has(w));
 }
 /* keep saved decks in step with the collection: a listed card that has now been scanned joins the deck,
    and a deck card that is no longer owned moves to the deck's "not in your collection" list */
 function reconcileDecks(){
   let ch = false;
   for (const d of decks) {
-    if (!findCard(d.cmdr)) { const o = findOwned(d.cmdr); if (o) { d.missing = (d.missing || []).filter(n => !heads(d).includes(n)); d.cmdr = o.name; ch = true; } }
-    if (d.partner && !findCard(d.partner)) { const o = findOwned(d.partner); if (o) { d.missing = (d.missing || []).filter(n => n !== d.partner); d.partner = o.name; ch = true; } }
-    for (const n of [...(d.missing || [])]) {
-      if (heads(d).includes(n)) { if (findCard(n)) { d.missing = d.missing.filter(m => m !== n); ch = true; } continue; }
-      const o = findOwned(n); if (!o) continue;
+    const g = dGame(d);
+    if (!isLorDeck(d)) {
+      if (!findCard(d.cmdr, g)) { const o = findOwned(d.cmdr, g); if (o) { d.missing = (d.missing || []).filter(n => !heads(d).includes(n)); d.cmdr = o.name; ch = true; } }
+      if (d.partner && !findCard(d.partner, g)) { const o = findOwned(d.partner, g); if (o) { d.missing = (d.missing || []).filter(n => n !== d.partner); d.partner = o.name; ch = true; } }
+    }
+    for (const n of [...new Set(d.missing || [])]) {
+      if (heads(d).includes(n)) { if (findCard(n, g)) { d.missing = d.missing.filter(m => m !== n); ch = true; } continue; }
+      const o = findOwned(n, g); if (!o) continue;
+      const k = d.missing.filter(m => m === n).length;
       d.missing = d.missing.filter(m => m !== n);
-      if (!heads(d).includes(o.name) && !d.cards.some(x => x.name === o.name)) d.cards.push({name:o.name, sec:secOf(o)});
+      if (!heads(d).includes(o.name)) {
+        const ex = d.cards.find(x => x.name === o.name);
+        if (ex) { if (isLorDeck(d)) ex.qty = cq(ex) + k; } else d.cards.push({name:o.name, sec:secOf(o), ...(isLorDeck(d) ? {qty:k} : {})});
+      }
       ch = true;
     }
-    const gone = d.cards.filter(x => !findCard(x.name));
-    if (gone.length) { d.cards = d.cards.filter(x => findCard(x.name)); d.missing = [...(d.missing || []), ...gone.map(x => x.name)]; ch = true; }
+    const gone = d.cards.filter(x => !findCard(x.name, g));
+    if (gone.length) { d.cards = d.cards.filter(x => findCard(x.name, g)); d.missing = [...(d.missing || []), ...gone.flatMap(x => Array(cq(x)).fill(x.name))]; ch = true; }
   }
   if (ch) { idb.set('decks', decks); decksDirty = true; }
 }
@@ -704,50 +726,92 @@ function allocations(){
   if (allocCache) return allocCache;
   reconcileDecks();
   const byRow = new Map(), byDeck = new Map(), short = new Map(), rows = new Map();
-  for (const it of items) if (it.game === 'mtg') { let a = rows.get(it.name); if (!a) rows.set(it.name, a = []); a.push({it, free:it.qty}); }
+  for (const it of items) { const k = it.game + '|' + it.name; let a = rows.get(k); if (!a) rows.set(k, a = []); a.push({it, free:it.qty}); }
   const want = [];
-  for (const d of decks) { byDeck.set(d, new Map()); for (const n of [...heads(d), ...d.cards.map(x => x.name)]) want.push({d, n}); }
-  const give = (w, r) => { r.free--; let a = byRow.get(r.it); if (!a) byRow.set(r.it, a = []); a.push(w.d); byDeck.get(w.d).set(w.n, r.it); w.done = true; };
-  for (const w of want) { const r = (rows.get(w.n) || []).find(r => r.free > 0 && locMatches(r.it.loc, w.d)); if (r) give(w, r); }
+  for (const d of decks) {
+    byDeck.set(d, new Map());
+    const g = dGame(d);
+    for (const n of heads(d)) want.push({d, n, k:g + '|' + n});
+    for (const x of d.cards) for (let i = 0; i < cq(x); i++) want.push({d, n:x.name, k:g + '|' + x.name});
+  }
+  const give = (w, r) => {
+    r.free--; let a = byRow.get(r.it); if (!a) byRow.set(r.it, a = []); a.push(w.d);
+    const m = byDeck.get(w.d); let l = m.get(w.n); if (!l) m.set(w.n, l = []); l.push(r.it); w.done = true;
+  };
+  for (const w of want) { const r = (rows.get(w.k) || []).find(r => r.free > 0 && locMatches(r.it.loc, w.d)); if (r) give(w, r); }
   for (const w of want) {
     if (w.done) continue;
-    const r = (rows.get(w.n) || []).find(r => r.free > 0);
-    if (r) give(w, r); else if (rows.has(w.n)) { let a = short.get(w.n); if (!a) short.set(w.n, a = []); a.push(w.d); }
+    const r = (rows.get(w.k) || []).find(r => r.free > 0);
+    if (r) give(w, r); else if (rows.has(w.k)) { let a = short.get(w.k); if (!a) short.set(w.k, a = []); a.push(w.d); }
   }
   return allocCache = {byRow, byDeck, short};
 }
-const copyFor = (d, name) => allocations().byDeck.get(d)?.get(name) || findCard(name);
+const copiesFor = (d, name) => allocations().byDeck.get(d)?.get(name) || [];
+const copyFor = (d, name) => copiesFor(d, name)[0] || findCard(name, dGame(d));
+/* a row's decks, written as "In Sidar Knights" or "In Madcap Whimsy ×3, Princess Power" */
+function deckBadge(ds){
+  const m = new Map(); for (const d of ds) m.set(d, (m.get(d) || 0) + 1);
+  return [...m].map(([d, n]) => esc(d.title) + (n > 1 ? ' ×' + n : '')).join(', ');
+}
+const LOR_MAX = 4;
+/* most cards allow 4 copies; a few say otherwise ("You may have up to 99 copies of Dalmatian Puppy") */
+const maxCopies = name => { const m = (findCard(name, 'lor')?.meta?.oracle || '').match(/up to (\d+) copies/i); return m ? +m[1] : LOR_MAX; };
+/* add one copy (Lorcana) or the card (Magic); returns false when the deck can't take it */
 function deckAdd(d, card){
-  if (heads(d).includes(card.name) || d.cards.some(x => x.name === card.name)) return;
+  if (isLorDeck(d)) {
+    const ex = d.cards.find(x => x.name === card.name);
+    if (ex) { if (cq(ex) >= maxCopies(card.name)) return false; ex.qty = cq(ex) + 1; }
+    else d.cards.push({name:card.name, sec:secOf(card), qty:1});
+    const i = (d.missing || []).findIndex(n => norm(n) === norm(card.name)); if (i >= 0) d.missing.splice(i, 1);
+    return true;
+  }
+  if (heads(d).includes(card.name) || d.cards.some(x => x.name === card.name)) return false;
   d.cards.push({name:card.name, sec:secOf(card)});
   d.missing = (d.missing || []).filter(n => norm(n) !== norm(card.name));
+  return true;
 }
-function deckRemove(d, name){ d.cards = d.cards.filter(x => x.name !== name); }
+/* take out one copy (Lorcana) or the card (Magic); all = every copy */
+function deckRemove(d, name, all){
+  const ex = d.cards.find(x => x.name === name); if (!ex) return;
+  if (isLorDeck(d) && !all && cq(ex) > 1) ex.qty--; else d.cards = d.cards.filter(x => x !== ex);
+}
 function afterDeckMove(msg){
   saveDecks(); decksDirty = collDirty = true; renderAll(); renderScanList(); toast(msg);
 }
 const sizeNote = d => d.title + ': ' + deckSize(d) + ' cards';
+/* why a card can't go into a deck, or '' when it can */
+function deckBlock(d, c){
+  if (dGame(d) !== c.game) return 'Other game';
+  if (isLorDeck(d)) {
+    if (qtyIn(d, c.name) >= maxCopies(c.name)) return 'Already ' + maxCopies(c.name) + ' in this deck';
+    const inks = deckInks(d); cardInks(c).forEach(i => inks.add(i));
+    return inks.size > 2 ? 'Would need a third ink' : '';
+  }
+  if (isBasicLand(c)) return 'Basic land';
+  if (qtyIn(d, c.name)) return 'Already in this deck';
+  const cm = findCard(d.cmdr, 'mtg'), CI = deckCI(d);
+  return cm && !(c.meta?.ci || []).every(k => CI.has(k)) ? 'Outside its colors' : '';
+}
 /* choose a deck to send a card to */
 let pick = null;
 function openDeckPick(p){
   pick = p; p.fits = new Map();
   const seen = new Set();
-  p.cards = (p.cards || [p.card]).filter(c => c.game === 'mtg' && !seen.has(c.name) && seen.add(c.name));
+  p.cards = (p.cards || [p.card]).filter(c => c.game === opts.game && !seen.has(c.name) && seen.add(c.name));
   const n = p.cards.length, one = n === 1 ? p.cards[0] : null;
-  const rows = decks.filter(d => d !== p.from).map(d => {
-    const cm = findCard(d.cmdr), CI = deckCI(d);
-    const has = c => heads(d).includes(c.name) || d.cards.some(x => x.name === c.name);
-    const bad = c => cm && !(c.meta?.ci || []).every(k => CI.has(k));
-    const fits = p.cards.filter(c => !has(c) && !bad(c) && !isBasicLand(c));
+  const rows = gameDecks().filter(d => d !== p.from).map(d => {
+    const fits = p.cards.filter(c => !deckBlock(d, c));
     p.fits.set(d.id, fits);
-    const note = one ? (has(one) ? 'Already in this deck' : bad(one) ? 'Outside its colors' : deckSize(d) + ' cards') : fits.length + ' of ' + n + ' fit · ' + deckSize(d) + ' cards';
-    return `<button class="opt" data-d="${esc(d.id)}" ${fits.length ? '' : 'disabled'}><span>${cm ? pipsHTML(cm) + ' ' : ''}${esc(d.title)}</span><span>${note}</span></button>`;
+    const cm = isLorDeck(d) ? null : findCard(d.cmdr, 'mtg');
+    const pips = isLorDeck(d) ? [...deckInks(d)].map(i => `<span class="pip" style="background:${LOR_INK[i] || '#999'}"></span>`).join('') + ' ' : cm ? pipsHTML(cm) + ' ' : '';
+    const note = one ? (deckBlock(d, one) || deckSize(d) + ' cards' + (isLorDeck(d) && qtyIn(d, one.name) ? ' · has ' + qtyIn(d, one.name) : '')) : fits.length + ' of ' + n + ' fit · ' + deckSize(d) + ' cards';
+    return `<button class="opt" data-d="${esc(d.id)}" ${fits.length ? '' : 'disabled'}><span>${pips}${esc(d.title)}</span><span>${note}</span></button>`;
   }).join('');
-  $('deckPickBody').innerHTML = `<h3>${p.from ? 'Move' : 'Add'} ${one ? esc(one.name) : n + ' cards'} ${p.from ? 'from ' + esc(p.from.title) + ' to…' : 'to…'}</h3>` +
+  $('deckPickBody').innerHTML = `<h3>${p.from ? 'Move' : 'Add'} ${one ? (opts.game === 'lor' ? 'a copy of ' : '') + esc(one.name) : n + ' cards'} ${p.from ? 'from ' + esc(p.from.title) + ' to…' : 'to…'}</h3>` +
     (rows || '<p class="note">There is no other saved deck yet. Save or import one in the Decks tab.</p>') +
     (p.from ? '<button class="opt" data-d="-"><span>Back to the pool (no deck)</span><span></span></button>' : '') +
-    (one?.meta?.legal === false ? '<p class="note err">This card is banned in Commander.</p>' : '') +
-    (one ? '' : '<p class="note">Cards outside a deck\'s colors, cards already in it and basic lands are skipped.</p>') +
+    (one?.game === 'mtg' && one?.meta?.legal === false ? '<p class="note err">This card is banned in Commander.</p>' : '') +
+    (one ? '' : '<p class="note">' + (opts.game === 'lor' ? 'Cards that would add a third ink, or that the deck already has 4 of, are skipped. One copy of each is added.' : 'Cards outside a deck\'s colors, cards already in it and basic lands are skipped.') + '</p>') +
     '<div class="btns"><button data-close>Cancel</button></div>';
   closeSheet('cardSheet'); closeSheet('swapSheet'); openSheet('deckPickSheet');
 }
@@ -758,20 +822,22 @@ $('deckPickBody').addEventListener('click', e => {
   if (from) moved.forEach(c => deckRemove(from, c.name));
   if (d) moved.forEach(c => deckAdd(d, c));
   closeSheet('deckPickSheet'); pick = null;
-  const shared = moved.filter(c => decksWith(c.name).length > ownedQty(c.name)).length;
+  const shared = moved.filter(c => copiesInDecks(c.name) > ownedQty(c.name)).length;
   const what = moved.length === 1 ? '' : moved.length + ' cards ';
   afterDeckMove((from ? (d ? 'Moved ' + what + 'to ' + d.title : 'Back in the pool') : 'Added ' + what + 'to ' + d.title) + (cards.length > moved.length ? ' (' + (cards.length - moved.length) + ' skipped)' : '') + '. ' +
     [from, d].filter(Boolean).map(sizeNote).join(', ') + (shared ? '. ' + shared + (shared === 1 ? ' card is' : ' cards are') + ' now shared between decks' : ''));
   if (selMode) setSel(false);
 });
 function deckSectionHTML(it){
-  if (it.game !== 'mtg' || !decks.length || isBasicLand(it)) return '';
-  const inD = decksWith(it.name), own = ownedQty(it.name), free = own - inD.length;
+  if (!gameDecks(it.game).length || isBasicLand(it)) return '';
+  const inD = decksWith(it.name, it.game), own = ownedQty(it.name, it.game), used = copiesInDecks(it.name, it.game), free = own - used;
   let h = '<h4>Decks</h4>';
   h += inD.map(d => heads(d).includes(it.name) ? `<p class="note">Commander of <b>${esc(d.title)}</b></p>` :
-    `<div class="dkrow"><span>In <b class="dk">${esc(d.title)}</b></span><button data-a="dmove" data-d="${esc(d.id)}">Move</button><button data-a="dout" data-d="${esc(d.id)}">Take out</button></div>`).join('');
-  h += `<p class="note" style="margin:0 0 8px">${own} owned · ${inD.length} in decks · ${Math.max(0, free)} free${free < 0 ? ' · <span class="err">' + inD.length + ' decks share ' + own + (own === 1 ? ' copy' : ' copies') + '</span>' : ''}</p>`;
-  if (decks.some(d => !inD.includes(d))) h += `<button class="opt" data-a="dadd"><span>${inD.length && free <= 0 ? 'Use in another deck too (shared copy)' : 'Add to a deck'}</span><span>Choose</span></button>`;
+    `<div class="dkrow"><span>In <b class="dk">${esc(d.title)}</b>${isLorDeck(d) ? ' ×' + qtyIn(d, it.name) : ''}</span><button data-a="dmove" data-d="${esc(d.id)}">Move${isLorDeck(d) ? ' 1' : ''}</button><button data-a="dout" data-d="${esc(d.id)}">Take out${isLorDeck(d) ? ' 1' : ''}</button></div>`).join('');
+  h += `<p class="note" style="margin:0 0 8px">${own} owned · ${used} in decks · ${Math.max(0, free)} free${free < 0 ? ' · <span class="err">decks list ' + used + ' but you own ' + own + '</span>' : ''}</p>`;
+  const others = gameDecks(it.game).filter(d => !inD.includes(d) || isLorDeck(d));
+  if (others.length && !others.some(d => !deckBlock(d, it))) h += '<p class="note">None of your other decks can take it (' + esc([...new Set(others.map(d => deckBlock(d, it)))].join('; ').toLowerCase()) + ').</p>';
+  if (gameDecks(it.game).some(d => !deckBlock(d, it))) h += `<button class="opt" data-a="dadd"><span>${used && free <= 0 ? 'Use in another deck too (shared copy)' : it.game === 'lor' ? 'Add a copy to a deck' : 'Add to a deck'}</span><span>Choose</span></button>`;
   return h;
 }
 const PILES = {
@@ -789,7 +855,8 @@ const PILES = {
     cost:{label:'Ink cost', fn:c => 'Cost ' + (c.meta?.cost ?? '?')},
     rarity:{label:'Rarity', fn:c => c.meta?.rarity || 'Unknown'},
     value:{label:'Value', fn:c => valueTier(c.price)},
-    set:{label:'Set', fn:c => c.setName || c.set}
+    set:{label:'Set', fn:c => c.setName || c.set},
+    deck:{label:'Saved deck it belongs to', fn:c => deckOf(c) || 'Not in a deck'}
   }
 };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -834,7 +901,7 @@ function selUpdate(){
   const n = [...sel].reduce((t, x) => t + x.qty, 0);
   $('selCount').textContent = sel.size ? n + (n === 1 ? ' card' : ' cards') + ' selected' : 'Tap cards to select them';
   ['selBox', 'selDeck', 'selOut', 'selDel'].forEach(id => $(id).disabled = !sel.size);
-  $('selDeck').hidden = $('selOut').hidden = opts.game !== 'mtg' || !decks.length;
+  $('selDeck').hidden = $('selOut').hidden = !gameDecks().length;
 }
 function setSel(on){
   selMode = on; sel.clear(); selArm = '';
@@ -844,8 +911,8 @@ function setSel(on){
 }
 let selArm = '';
 function rowHTML(it, flash, extra){
-  const ds = it.game === 'mtg' && decks.length ? allocations().byRow.get(it) : null;
-  const dk = ds ? '<span class="dk">In ' + ds.map(d => esc(d.title)).join(', ') + '</span>' + (it.qty > ds.length ? ', ' + (it.qty - ds.length) + ' free' : '') + ' · ' : '';
+  const ds = gameDecks(it.game).length ? allocations().byRow.get(it) : null;
+  const dk = ds ? '<span class="dk">In ' + deckBadge(ds) + '</span>' + (it.qty > ds.length ? ', ' + (it.qty - ds.length) + ' free' : '') + ' · ' : '';
   const picking = selMode && opts.tab === 'coll';
   if (picking) return `<div class="row${sel.has(it) ? ' picked' : ''}" data-k="${esc(keyOf(it))}">
     <img src="${esc(it.img)}" alt="" loading="lazy">
@@ -1582,7 +1649,7 @@ resetFilters();
 const SORTS = {mtg:[['new','Newest first'],['name','Name'],['price','Price, high to low'],['mv','Mana value'],['color','Color'],['set','Set']],
                lor:[['new','Newest first'],['name','Name'],['price','Price, high to low'],['mv','Ink cost'],['color','Ink'],['set','Set']]};
 const GROUPS = {mtg:[['none','Nothing'],['color','Color'],['type','Card type'],['loc','Where stored'],['deck','Deck'],['set','Set'],['rarity','Rarity'],['mv','Mana value'],['value','Value']],
-                lor:[['none','Nothing'],['color','Ink'],['type','Card type'],['loc','Where stored'],['set','Set'],['rarity','Rarity'],['mv','Ink cost'],['value','Value']]};
+                lor:[['none','Nothing'],['color','Ink'],['type','Card type'],['loc','Where stored'],['deck','Deck'],['set','Set'],['rarity','Rarity'],['mv','Ink cost'],['value','Value']]};
 function fillSelects(){
   $('cSort').innerHTML = SORTS[opts.game].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('cGroup').innerHTML = GROUPS[opts.game].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -1685,7 +1752,7 @@ function armed(id, label){
 $('selOut').onclick = () => {
   if (!armed('selOut', 'take out')) return;
   let n = 0;
-  for (const c of sel) for (const d of decksWith(c.name)) if (!heads(d).includes(c.name)) { deckRemove(d, c.name); n++; }
+  for (const c of sel) for (const d of decksWith(c.name)) if (!heads(d).includes(c.name)) { n += isLorDeck(d) ? qtyIn(d, c.name) : 1; deckRemove(d, c.name, true); }
   afterDeckMove(n ? 'Took ' + n + (n === 1 ? ' card' : ' cards') + ' out of decks' : 'None of those were in a deck'); setSel(false);
 };
 $('selDel').onclick = () => {
@@ -1712,8 +1779,11 @@ function renderFilters(){
   h += `<h4>Worth at least</h4><input type="number" id="fMin" inputmode="decimal" min="0" step="0.5" placeholder="$ any" value="${esc(flt.min)}" style="width:100%">`;
   if (opts.game === 'mtg') {
     h += `<label class="line">Commanders only (legendary creatures) <input type="checkbox" id="fCmd" ${flt.cmdOnly ? 'checked' : ''}></label>`;
-    h += '<h4>Deck</h4><select id="fDeck" style="width:100%"><option value="">Any</option><option value="-"' + (flt.deck === '-' ? ' selected' : '') + '>Free (not in a deck)</option>' + decks.map(d => `<option value="${esc(d.id)}" ${flt.deck === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>';
-  } else h += `<label class="line">Inkable only <input type="checkbox" id="fInk" ${flt.inkable ? 'checked' : ''}></label>`;
+    h += '<h4>Deck</h4><select id="fDeck" style="width:100%"><option value="">Any</option><option value="-"' + (flt.deck === '-' ? ' selected' : '') + '>Free (not in a deck)</option>' + gameDecks().map(d => `<option value="${esc(d.id)}" ${flt.deck === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>';
+  } else {
+    h += `<label class="line">Inkable only <input type="checkbox" id="fInk" ${flt.inkable ? 'checked' : ''}></label>`;
+    if (gameDecks().length) h += '<h4>Deck</h4><select id="fDeck" style="width:100%"><option value="">Any</option><option value="-"' + (flt.deck === '-' ? ' selected' : '') + '>Free (not in a deck)</option>' + gameDecks().map(d => `<option value="${esc(d.id)}" ${flt.deck === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>';
+  }
   $('filterBody').innerHTML = h;
 }
 $('fBtn').onclick = () => { renderFilters(); openSheet('filterSheet'); };
@@ -1798,7 +1868,7 @@ function scoreCard(c, ctx){
 function buildPool(exceptDeckId){
   const owned = new Map();
   for (const c of items) if (c.game === 'mtg' && c.meta) { const e = owned.get(c.name); if (e) e.qty += c.qty; else owned.set(c.name, {card:c, qty:c.qty}); }
-  if (opts.reserve) for (const d of decks) if (d.id !== exceptDeckId) [...heads(d), ...d.cards.map(x => x.name)].forEach(n => { const e = owned.get(n); if (e) e.qty--; });
+  if (opts.reserve) for (const d of gameDecks('mtg')) if (d.id !== exceptDeckId) [...heads(d), ...d.cards.map(x => x.name)].forEach(n => { const e = owned.get(n); if (e) e.qty--; });
   return [...owned.values()].filter(e => e.qty > 0).map(e => e.card);
 }
 /* which second commander a card allows */
@@ -1888,11 +1958,9 @@ function rankCommanders(){
 function renderDecks(){
   allocations();
   const area = $('deckArea');
-  if (opts.game !== 'mtg') {
-    area.innerHTML = '<div class="card"><h3>Commander decks are for Magic</h3><p>Switch to Magic at the top to find your best commanders. Your Lorcana cards are sorted and searchable in the Collection tab.</p></div>';
-    return;
-  }
-  if (deckView) return renderDeck();
+  if (deckView && dGame(deckView) !== opts.game) deckView = null;
+  if (deckView) return isLorDeck(deckView) ? renderLorDeck() : renderDeck();
+  if (opts.game === 'lor') return renderLorDecks();
   const mtgCount = items.filter(x => x.game === 'mtg').reduce((t, x) => t + x.qty, 0);
   const missing = items.filter(x => x.game === 'mtg' && !x.meta).length;
   if (decksDirty || !cmdCache) { cmdCache = rankCommanders(); decksDirty = false; }
@@ -1904,10 +1972,10 @@ function renderDecks(){
     <p>Send your whole collection to your Claude project, and bring Claude's decks back here to save them and get a pull list.</p>
     <div class="btns"><button class="pri" id="sendPool">Send my pool to Claude</button><button id="importDeck">Import a deck from Claude</button></div></div>`;
   if (missing) h += `<p class="note">Loading details for ${missing} cards…</p>`;
-  if (decks.length) {
+  if (gameDecks('mtg').length) {
     h += '<h3 style="margin-top:18px">Saved decks</h3>';
-    h += decks.map((d, i) => { const c = items.find(x => x.name === d.cmdr && x.game === 'mtg');
-      return `<button class="cmd" data-saved="${i}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
+    h += gameDecks('mtg').map(d => { const c = items.find(x => x.name === d.cmdr && x.game === 'mtg');
+      return `<button class="cmd" data-saved="${esc(d.id)}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
   }
   h += '<h3 style="margin-top:18px">Commanders in your collection</h3>';
   if (!mtgCount) h += '<p class="empty">Scan some Magic cards first.</p>';
@@ -1922,24 +1990,35 @@ $('deckArea').addEventListener('change', e => { if (e.target.id === 'optReserve'
 $('deckArea').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'sendPool') return openSendPool();
-  if (b.id === 'importDeck') return openSheet('importSheet');
+  if (b.id === 'importDeck') {
+    $('importText').placeholder = opts.game === 'lor' ? 'Deck: Ruby Sapphire\n4 Mickey Mouse - Brave Little Tailor\n4 Be Prepared\n2 Elsa - Spirit of Winter' : 'Deck: Sidar Knights\nCommander: Sidar Jabari of Zhalfir\n1 Sol Ring\n1 Arcane Signet\n11 Plains';
+    return openSheet('importSheet');
+  }
   if (b.dataset.c != null) { deckView = cmdCache[+b.dataset.c].d; renderDecks(); $('deckArea').scrollTop = 0; return; }
-  if (b.dataset.saved != null) { deckView = decks[+b.dataset.saved]; renderDecks(); $('deckArea').scrollTop = 0; return; }
+  if (b.dataset.saved != null) { deckView = decks.find(d => d.id === b.dataset.saved); renderDecks(); $('deckArea').scrollTop = 0; return; }
+  if (b.id === 'lorNew') { const t = $('lorNewName').value.trim() || 'New Lorcana deck'; const d = {id:'d' + Date.now(), game:'lor', title:t, cards:[], missing:[], basics:{}, score:null}; decks.push(d); saveDecks(); deckView = d; renderDecks(); toast('Deck created. Add cards from the box below or from any card in your collection.'); return; }
+  if (b.id === 'lorStarter') { setTab('scan'); setMode('pre'); return; }
+  if (b.dataset.lq != null) { const x = deckView.cards[+b.dataset.lq]; if (x) { const c = findCard(x.name, 'lor'); if (+b.dataset.d > 0) { if (cq(x) >= maxCopies(x.name)) return toast('Lorcana decks allow ' + maxCopies(x.name) + ' copies of this card'); x.qty = cq(x) + 1; } else { x.qty = cq(x) - 1; if (x.qty < 1) deckView.cards = deckView.cards.filter(y => y !== x); } deckChanged(); } return; }
+  if (b.dataset.lopen != null) { const x = deckView.cards[+b.dataset.lopen]; const c = x && copyFor(deckView, x.name); if (c) openCard(c); return; }
+  if (b.dataset.ladd != null) { const c = lorAddList[+b.dataset.ladd]; if (c && deckAdd(deckView, c)) { deckChanged(); toast('Added ' + c.name + '. ' + sizeNote(deckView)); } else toast('Can\'t add that card: ' + (deckBlock(deckView, c) || 'limit reached')); return; }
+  if (b.dataset.a === 'rename') { const t = $('lorTitle').value.trim(); if (t) { deckView.title = t; deckChanged(); toast('Renamed'); } return; }
   const a = b.dataset.a;
   if (a === 'back') { deckView = null; renderDecks(); }
   if (a === 'save') {
     if (!deckView.id) { deckView.id = 'd' + Date.now(); decks.push(deckView); }
     saveDecks(); decksDirty = true; toast('Deck saved'); renderDeck();
   }
-  if (a === 'unsave') { decks = decks.filter(d => d !== deckView); deckView.id = null; saveDecks(); decksDirty = true; toast('Deck deleted'); renderDeck(); }
+  if (a === 'unsave') {
+    if (isLorDeck(deckView)) { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; } decks = decks.filter(d => d !== deckView); saveDecks(); deckView = null; decksDirty = collDirty = true; toast('Deck deleted. Its cards stay in your collection.'); renderDecks(); return; }
+    decks = decks.filter(d => d !== deckView); deckView.id = null; saveDecks(); decksDirty = true; toast('Deck deleted'); renderDeck();
+  }
   if (a === 'copy') { try { await navigator.clipboard.writeText(deckText(deckView)); toast('Deck list copied'); } catch { toast('Copy was blocked'); } }
   if (a === 'pull') openPull(deckView);
   if (a === 'rebuild') { const pool = buildPool(deckView.id); const c = pool.find(x => x.name === deckView.cmdr) || items.find(x => x.name === deckView.cmdr); if (c) { const pc = deckView.partner ? (pool.find(x => x.name === deckView.partner) || findCard(deckView.partner)) : null; const nd = buildDeck(c, pool, pc); Object.assign(deckView, nd, {id:deckView.id}); if (deckView.id) saveDecks(); renderDeck(); toast('Rebuilt from your current collection'); } }
   if (a === 'basic') { const k = b.dataset.k; deckView.basics[k] = Math.max(0, (deckView.basics[k] || 0) + (+b.dataset.d)); deckChanged(); }
   if (b.dataset.card != null) openSwap(deckView.cards[+b.dataset.card]);
 });
-const findCard = n => items.find(x => x.game === 'mtg' && x.name === n);
-function deckChanged(){ allocCache = null; if (deckView.id) saveDecks(); decksDirty = collDirty = true; renderDeck(); }
+function deckChanged(){ allocCache = null; if (deckView.id) saveDecks(); decksDirty = collDirty = true; isLorDeck(deckView) ? renderLorDeck() : renderDeck(); }
 function renderDeck(){
   const d = deckView, cmdr = findCard(d.cmdr), partner = d.partner ? findCard(d.partner) : null;
   const cards = d.cards.map((x, i) => ({x, i, c:findCard(x.name)})).filter(y => y.c);
@@ -1979,16 +2058,109 @@ function renderDeck(){
   }
   $('deckArea').innerHTML = h;
 }
+/* ---------- Lorcana decks ---------- */
+let lorAddList = [];
+const lorPips = inks => [...inks].map(i => `<span class="pip" style="background:${LOR_INK[i] || '#999'}"></span>`).join('');
+function renderLorDecks(){
+  const list = gameDecks('lor'), n = items.filter(x => x.game === 'lor').reduce((t, x) => t + x.qty, 0);
+  let h = `<div class="card"><h3>Lorcana decks</h3>
+    <p>60 cards or more, up to 4 copies of a card, one or two inks. Each deck claims physical copies from your collection, so every card shows which deck it is in.</p>
+    <form id="lorNewForm" style="display:flex;gap:8px;margin-top:10px" onsubmit="return false"><input type="text" id="lorNewName" placeholder="New deck name" style="flex:1"><button class="pri" id="lorNew">Create</button></form>
+    <div class="btns"><button id="lorStarter">Add a starter deck</button><button id="importDeck">Import a deck list</button></div></div>
+    <div class="card"><h3>Work with Claude</h3><p>Send your Lorcana collection to Claude to build decks from it, then import the list Claude gives you.</p>
+    <div class="btns"><button class="pri" id="sendPool">Send my Lorcana pool</button></div></div>`;
+  h += '<h3 style="margin-top:18px">Saved decks</h3>';
+  if (!list.length) h += '<p class="empty">' + (n ? 'No Lorcana decks yet. Create one, add a starter deck, or import a list.' : 'Scan or add some Lorcana cards first, or add a starter deck.') + '</p>';
+  else h += list.map(d => {
+    const top = d.cards.map(x => findCard(x.name, 'lor')).filter(Boolean).sort((a, b) => (b.price || 0) - (a.price || 0))[0];
+    const short = d.cards.reduce((t, x) => t + Math.max(0, cq(x) - copiesFor(d, x.name).length), 0);
+    return `<button class="cmd" data-saved="${esc(d.id)}"><img src="${esc(top?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${lorPips(deckInks(d))} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}${short ? ' · ' + short + ' short' : ''}</div></span><span class="score">${deckSize(d)}</span></button>`;
+  }).join('');
+  $('deckArea').innerHTML = h;
+}
+function renderLorDeck(){
+  const d = deckView, al = allocations();
+  const rows = d.cards.map((x, i) => ({x, i, c:findCard(x.name, 'lor')})).filter(y => y.c);
+  const total = deckSize(d), inks = deckInks(d);
+  const curve = Array(8).fill(0); rows.forEach(y => curve[Math.min(7, y.c.meta?.cost ?? 0)] += cq(y.x));
+  const maxC = Math.max(1, ...curve), nCards = rows.reduce((t, y) => t + cq(y.x), 0);
+  const inkable = rows.reduce((t, y) => t + (y.c.meta?.inkwell ? cq(y.x) : 0), 0);
+  const avg = nCards ? (rows.reduce((t, y) => t + (y.c.meta?.cost ?? 0) * cq(y.x), 0) / nCards).toFixed(2) : '0';
+  const value = rows.reduce((t, y) => t + (y.c.price || 0) * cq(y.x), 0);
+  const top = rows.map(y => y.c).sort((a, b) => (b.price || 0) - (a.price || 0))[0];
+  const short = rows.map(y => ({y, have:copiesFor(d, y.x.name).length})).filter(z => z.have < cq(z.y.x));
+  const warns = [];
+  if (total < 60) warns.push(total + ' cards. Lorcana decks need at least 60.');
+  const over = rows.filter(y => cq(y.x) > maxCopies(y.x.name)); if (over.length) warns.push('Too many copies: ' + over.map(y => y.x.name + ' (' + cq(y.x) + ' of ' + maxCopies(y.x.name) + ' allowed)').join(', ') + '.');
+  if (inks.size > 2) warns.push('Uses ' + inks.size + ' inks (' + [...inks].join(', ') + '). Lorcana decks allow two.');
+  if (inkable < nCards * .6 && nCards >= 20) warns.push('Only ' + inkable + ' of ' + nCards + ' cards are inkable. Most decks run 40 or more.');
+  const src = d.fromPrecon ? 'Starter deck as printed' : d.fromClaude ? 'From Claude' : 'Built here';
+  let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All Lorcana decks</button></div>
+    <div class="dhead"><img src="${esc(top?.imgL || top?.img || '')}" alt="">
+      <div><h2 style="font-size:28px">${esc(d.title)}</h2>
+        <div class="s" style="margin-top:4px">${lorPips(inks)} ${esc([...inks].join(' & ') || 'No ink yet')} · ${src}</div>
+        <div class="stats"><div><b>${total}</b>cards</div><div><b>${inkable}</b>inkable</div><div><b>${money(value)}</b>value</div></div>
+        <p class="note">Average ink cost ${avg}</p>
+      </div></div>
+    <div class="curve">${curve.map((n, i) => `<div><span>${n}</span><i style="height:${n / maxC * 60}px"></i>${i === 7 ? '7+' : i}</div>`).join('')}</div>
+    ${warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : ''}
+    ${short.length ? '<div class="warn"><b>Short on copies</b><br>' + short.map(z => esc(z.y.x.name) + ': have ' + z.have + ' free of ' + cq(z.y.x) + (shortOf(d, z.y.x.name) ? ' (also used by ' + esc(shortOf(d, z.y.x.name)) + ')' : '')).join('<br>') + '</div>' : ''}
+    ${d.missing?.length ? `<div class="warn"><b>Not in your collection (${d.missing.length})</b><div class="oracle" style="margin-top:4px">${[...countBy(d.missing)].map(([n, k]) => k + ' ' + esc(n)).join('\n')}</div><p class="note">Scan these if you own them; they join the deck automatically.</p></div>` : ''}
+    <div class="btns">
+      <button data-a="unsave" style="color:var(--red)">Delete deck</button><button data-a="copy">Copy deck list</button><button data-a="pull">Pull list</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="lorTitle" value="${esc(d.title)}" style="flex:1" aria-label="Deck name"><button data-a="rename">Rename</button></div>
+    <h4>Add cards from your collection</h4>
+    <input type="search" id="lorFind" placeholder="Search your Lorcana cards" style="width:100%" autocomplete="off">
+    <div id="lorFound"></div>
+    <p class="note">Tap a card's name to see it, move a copy to another deck, or take it out. − and + change the number of copies.</p>`;
+  for (const sec of LOR_SECS) {
+    const list = rows.filter(y => lorSec(y.c) === sec).sort((a, b) => (a.c.meta?.cost ?? 0) - (b.c.meta?.cost ?? 0) || a.c.name.localeCompare(b.c.name));
+    if (!list.length) continue;
+    h += `<div class="gh"><h3>${sec}</h3><span>${list.reduce((t, y) => t + cq(y.x), 0)}</span></div>`;
+    h += list.map(y => {
+      const cps = copiesFor(d, y.x.name), locs = [...countBy(cps.map(c => c.loc || 'Unsorted'))].map(([l, k]) => esc(l) + (k > 1 ? ' ×' + k : '')).join(', ');
+      const sub = cps.length < cq(y.x) ? '<span class="err">Have ' + cps.length + ' free of ' + cq(y.x) + '</span>' + (locs ? ' · ' + locs : '') : locs;
+      return `<div class="row" style="cursor:default"><img src="${esc(y.c.img)}" alt="">
+        <button class="nm" data-lopen="${y.i}" style="text-align:left;background:none;border:0;padding:0;min-height:0"><div class="n">${esc(y.c.name)}</div><div class="s">${lorPips(cardInks(y.c))} ${y.c.meta?.cost ?? '?'} · ${sub}</div></button>
+        <div class="ctl"><button data-lq="${y.i}" data-d="-1" aria-label="One fewer">−</button><span class="q">${cq(y.x)}</span><button data-lq="${y.i}" data-d="1" aria-label="One more">+</button></div></div>`;
+    }).join('');
+  }
+  $('deckArea').innerHTML = h;
+  $('lorFind').addEventListener('input', lorFindCards);
+}
+function countBy(arr){ const m = new Map(); for (const v of arr) m.set(v, (m.get(v) || 0) + 1); return m; }
+function lorFindCards(){
+  const t = norm($('lorFind').value), d = deckView;
+  if (t.length < 2) { $('lorFound').innerHTML = ''; lorAddList = []; return; }
+  const seen = new Set();
+  lorAddList = items.filter(x => x.game === 'lor' && norm(x.name).includes(t) && !seen.has(x.name) && seen.add(x.name)).slice(0, 10);
+  $('lorFound').innerHTML = lorAddList.length ? lorAddList.map((c, i) => {
+    const why = deckBlock(d, c), free = ownedQty(c.name, 'lor') - copiesInDecks(c.name, 'lor');
+    return `<button class="opt" data-ladd="${i}" ${why ? 'disabled' : ''} style="min-height:56px"><span style="display:flex;gap:10px;align-items:center"><img class="thumb" src="${esc(c.img)}" alt="">${esc(c.name)}</span><span>${why || (free > 0 ? free + ' free' : 'none free')}</span></button>`;
+  }).join('') : '<p class="note">No cards in your collection match.</p>';
+}
 function shortOf(d, name){
-  const own = ownedQty(name), others = decksWith(name).filter(x => x !== d);
-  return others.length + 1 > own ? others.map(x => x.title).join(', ') : '';
+  const g = dGame(d), own = ownedQty(name, g), others = decksWith(name, g).filter(x => x !== d);
+  return others.reduce((t, x) => t + qtyIn(x, name), 0) + qtyIn(d, name) > own ? others.map(x => x.title).join(', ') : '';
 }
 function deckText(d){
+  if (isLorDeck(d)) return ['Deck: ' + d.title, ...d.cards.map(x => cq(x) + ' ' + x.name), ...[...countBy(d.missing || [])].map(([n, k]) => k + ' ' + n)].join('\n');
   const lines = [...heads(d).map(n => '1 ' + n), ...d.cards.map(x => '1 ' + x.name), ...(d.missing || []).filter(n => !heads(d).includes(n)).map(n => '1 ' + n), ...Object.entries(d.basics).filter(([, n]) => n > 0).map(([k, n]) => n + ' ' + BASIC_NAME[k])];
   return lines.join('\n');
 }
 let pullText = '';
 function openPull(d){
+  if (isLorDeck(d)) {
+    const by = new Map(), add = (l, n) => { if (!by.has(l)) by.set(l, new Map()); const m = by.get(l); m.set(n, (m.get(n) || 0) + 1); };
+    for (const x of d.cards) { const cps = copiesFor(d, x.name); cps.forEach(c => add(c.loc || 'Unsorted', x.name)); for (let i = cps.length; i < cq(x); i++) add('Not enough copies', x.name); }
+    (d.missing || []).forEach(n => add('Not in collection', n));
+    const keys = [...by.keys()].sort((a, b) => (a.startsWith('Not') - b.startsWith('Not')) || a.localeCompare(b));
+    const lines = k => [...by.get(k)].sort((a, b) => a[0].localeCompare(b[0])).map(([n, q]) => q + ' ' + n);
+    pullText = 'Pull list: ' + d.title + '\n\n' + keys.map(k => k + ':\n' + lines(k).map(l => '  ' + l).join('\n')).join('\n\n');
+    $('pullBody').innerHTML = keys.map(k => `<h4>${esc(k)} (${[...by.get(k).values()].reduce((a, b) => a + b, 0)})</h4><div class="oracle" style="margin:0">${lines(k).map(esc).join('\n')}</div>`).join('');
+    openSheet('pullSheet'); return;
+  }
   const by = new Map();
   [...heads(d), ...d.cards.map(x => x.name)].forEach(n => { const c = copyFor(d, n); const l = c?.loc || 'Not in collection'; if (!by.has(l)) by.set(l, []); by.get(l).push(n); });
   const keys = [...by.keys()].sort();
@@ -2032,7 +2204,30 @@ $('swapBody').addEventListener('click', e => {
 /* =====================================================================
    Claude bridge: pool file out, deck lists in
    ===================================================================== */
-const POOL_FILE = 'MTG_Card_Pool.json';
+const POOL_FILE_MTG = 'MTG_Card_Pool.json', POOL_FILE_LOR = 'Lorcana_Card_Pool.json';
+const poolFile = () => opts.game === 'lor' ? POOL_FILE_LOR : POOL_FILE_MTG;
+function poolJSONLor(){
+  const al = allocations(), by = new Map();
+  for (const c of items) {
+    if (c.game !== 'lor') continue;
+    let e = by.get(c.name); if (!e) { e = {c, qty:0, printings:[]}; by.set(c.name, e); }
+    e.qty += c.qty;
+    e.printings.push(Object.assign({set:c.setName || c.set, number:c.num, qty:c.qty, location:c.loc || 'Unsorted'}, c.foil ? {foil:true} : {}, al.byRow.get(c) ? {decks:[...countBy(al.byRow.get(c).map(d => d.title))].map(([t, k]) => k > 1 ? t + ' x' + k : t)} : {}));
+  }
+  const categories = {}; LOR_SECS.forEach(k => categories[k.toUpperCase()] = []);
+  for (const {c, qty, printings} of [...by.values()].sort((a, b) => a.c.name.localeCompare(b.c.name))) {
+    const m = c.meta || {};
+    const rec = {name:c.name, qty, ink:cardInks(c).join('/'), cost:m.cost, inkable:!!m.inkwell, type:m.type, classifications:m.classes || [], rarity:m.rarity, text:(m.oracle || '').replace(/\n/g, ' / ')};
+    const used = decksWith(c.name, 'lor').map(d => d.title + (qtyIn(d, c.name) > 1 ? ' x' + qtyIn(d, c.name) : '')); if (used.length) rec.in_decks = used;
+    rec.price_usd = +(c.price || 0).toFixed(2); rec.printings = printings;
+    categories[lorSec(c).toUpperCase()].push(rec);
+  }
+  for (const k of Object.keys(categories)) if (!categories[k].length) delete categories[k];
+  const n = [...by.values()].reduce((t, e) => t + e.qty, 0);
+  return {meta:{source:'Card Scanner app (Lorcast data)', game:'Disney Lorcana', exported:new Date().toISOString().slice(0, 10), cards_total:n, unique_cards:by.size,
+      notes:'Whole Lorcana collection. qty = copies owned. Deck rules: 60+ cards, max 4 copies of a card (same name and version), at most two inks. printings list where each copy is stored and which saved deck uses it.'},
+    saved_decks:gameDecks('lor').map(d => ({name:d.title, cards:d.cards.map(x => cq(x) + ' ' + x.name), missing:[...countBy(d.missing || [])].map(([n, k]) => k + ' ' + n)})), categories};
+}
 const CATS = [['CREATURES', /Creature/], ['PLANESWALKERS', /Planeswalker/], ['BATTLES', /Battle/], ['INSTANTS', /Instant/], ['SORCERIES', /Sorcery/],
   ['ARTIFACTS', /Artifact/], ['ENCHANTMENTS', /Enchantment/], ['LANDS-BASIC', /Basic.*Land/], ['LANDS-NONBASIC', /Land/]];
 function poolJSON(){
@@ -2045,7 +2240,7 @@ function poolJSON(){
     e.qty += c.qty;
     e.printings.push(Object.assign({set:c.set, number:c.num, qty:c.qty, location:c.loc || 'Unsorted'}, c.foil ? {foil:true} : {}, c.flavor ? {printed_as:c.flavor} : {}, al.byRow.get(c) ? {decks:al.byRow.get(c).map(d => d.title)} : {}, {scryfall_id:c.id}));
   }
-  const deckUse = name => decks.filter(d => heads(d).includes(name) || d.cards.some(x => x.name === name)).map(d => d.title);
+  const deckUse = name => decksWith(name, 'mtg').map(d => d.title);
   const categories = {};
   CATS.forEach(([k]) => categories[k] = []); categories.OTHER = [];
   const sorted = [...by.values()].sort((a, b) => a.c.name.localeCompare(b.c.name));
@@ -2064,31 +2259,32 @@ function poolJSON(){
   }
   if (!categories.OTHER.length) delete categories.OTHER;
   const n = sorted.reduce((t, e) => t + e.qty, 0);
+  if (opts.game === 'lor') return poolJSONLor();
   return {meta:{source:'Card Scanner app (Scryfall data)', exported:new Date().toISOString().slice(0, 10), cards_total:n, unique_cards:sorted.length,
       value_usd:+items.filter(x => x.game === 'mtg').reduce((t, x) => t + unitPrice(x) * x.qty, 0).toFixed(2),
       notes:'Whole collection. qty = copies owned. printings = owned printings with storage location; printed_as = alternate printed name (e.g. Secret Lair). in_decks = decks saved in the scanner that use the card. Oracle text from Scryfall at scan time.'},
-    saved_decks:decks.map(d => ({name:d.title, commander:d.cmdr, ...(d.partner ? {partner:d.partner} : {}), cards:d.cards.map(x => x.name), basics:Object.fromEntries(Object.entries(d.basics).filter(([, v]) => v).map(([k, v]) => [BASIC_NAME[k], v])), missing:d.missing || []})),
+    saved_decks:gameDecks('mtg').map(d => ({name:d.title, commander:d.cmdr, ...(d.partner ? {partner:d.partner} : {}), cards:d.cards.map(x => x.name), basics:Object.fromEntries(Object.entries(d.basics).filter(([, v]) => v).map(([k, v]) => [BASIC_NAME[k], v])), missing:d.missing || []})),
     categories};
 }
 function openSendPool(){
-  const n = items.filter(x => x.game === 'mtg').reduce((t, x) => t + x.qty, 0);
-  $('sendNote').textContent = n + ' Magic cards will go into ' + POOL_FILE + '.';
+  const n = gameItems().reduce((t, x) => t + x.qty, 0);
+  $('sendNote').textContent = n + (opts.game === 'lor' ? ' Lorcana' : ' Magic') + ' cards will go into ' + poolFile() + '.';
   openSheet('sendSheet');
 }
 $('sendShare').onclick = async () => {
-  const f = new File([JSON.stringify(poolJSON())], POOL_FILE, {type:'application/json'});
+  const f = new File([JSON.stringify(poolJSON())], poolFile(), {type:'application/json'});
   try {
-    if (navigator.canShare?.({files:[f]})) { await navigator.share({files:[f], title:'My Magic card pool'}); return; }
+    if (navigator.canShare?.({files:[f]})) { await navigator.share({files:[f], title:opts.game === 'lor' ? 'My Lorcana card pool' : 'My Magic card pool'}); return; }
   } catch (e) { if (e.name === 'AbortError') return; }
-  download(POOL_FILE, JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + POOL_FILE);
+  download(poolFile(), JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + poolFile());
 };
-$('sendSave').onclick = () => { download(POOL_FILE, JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + POOL_FILE); };
+$('sendSave').onclick = () => { download(poolFile(), JSON.stringify(poolJSON()), 'application/json'); toast('Saved ' + poolFile()); };
 $('sendCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(poolJSON())); toast('Pool copied. Paste it into your Claude project chat.'); } catch { toast('Copy was blocked'); } };
 
 /* Import a deck list. Accepts "1 Card Name" lines, "1x Card", set codes "(SET) 123", *F* / *CMDR* markers,
    section headers like "Commander", and a "Deck: name" line. */
 const BASIC_KEY = {plains:'W', island:'U', swamp:'B', mountain:'R', forest:'G', wastes:'C'};
-function parseDeck(text){
+function parseDeck(text, game){
   let name = '', cmdrName = '', partnerName = '', section = '';
   const cards = [];
   for (let raw of text.split(/\r?\n/)) {
@@ -2100,17 +2296,46 @@ function parseDeck(text){
     if (!m) { section = line.replace(/[:#()\d]/g, '').trim().toLowerCase(); continue; }
     let qty = +m[1], nm = m[2];
     const isCmdr = /\*CMDR\*/i.test(nm) || /^commander/.test(section);
-    nm = nm.replace(/\s+[—–|]\s+.*$/, '').replace(/\s+-\s+(ramp|draw|removal|wipe|win|protection|tutor|land)\b.*$/i, '').replace(/\*[A-Z]+\*/gi, '').replace(/\s+\([A-Za-z0-9]{2,6}\)\s*[\w★-]*\s*$/, '').replace(/\s+\[[^\]]*\]\s*$/, '').trim();
+    nm = game === 'lor' ? nm.replace(/\s+[—–]\s+/, ' - ').replace(/\s+\|\s+.*$/, '') : nm.replace(/\s+[—–|]\s+.*$/, '').replace(/\s+-\s+(ramp|draw|removal|wipe|win|protection|tutor|land)\b.*$/i, '');
+    nm = nm.replace(/\*[A-Z]+\*/gi, '').replace(/\s+\([A-Za-z0-9]{2,6}\)\s*[\w★-]*\s*$/, '').replace(/\s+\[[^\]]*\]\s*$/, '').trim();
     if (isCmdr && !cmdrName) { cmdrName = nm; continue; }
     cards.push({qty, name:nm});
   }
   return {name, cmdrName, partnerName, cards};
 }
-function findOwned(nm){
+function findOwned(nm, g = opts.game){
   const k = norm(nm);
+  if (g === 'lor') return items.find(x => x.game === 'lor' && norm(x.name) === k);
   return items.find(x => x.game === 'mtg' && (norm(x.name) === k || norm(x.name.split(' // ')[0]) === k || (x.flavor && norm(x.flavor) === k)));
 }
+/* the proper "Name - Version" label for a Lorcana card written slightly differently */
+function lorCanon(nm){
+  const k = norm(nm);
+  for (const l of lorByLabel.keys()) if (norm(l) === k) return l;
+  const m = lorIx && matchIndex(lorIx, nm, true);
+  return m && m.sim >= .9 ? m.e.label : nm;
+}
+function doImportLor(){
+  const p = parseDeck($('importText').value, 'lor');
+  if (!p.cards.length) { toast('No card lines found. Paste lines like "4 Elsa - Spirit of Winter".'); return; }
+  const cards = [], missing = [];
+  for (const c of p.cards) {
+    const label = lorCanon(c.name), o = findOwned(label, 'lor');
+    if (!o) { for (let i = 0; i < c.qty; i++) missing.push(label); continue; }
+    const ex = cards.find(x => x.name === o.name);
+    if (ex) ex.qty += c.qty; else cards.push({name:o.name, sec:lorSec(o), qty:c.qty});
+  }
+  const title = p.name || 'Lorcana deck ' + (gameDecks('lor').length + 1);
+  const d = {id:'d' + Date.now(), game:'lor', title, cards, missing, basics:{}, score:null, fromClaude:true};
+  const old = decks.findIndex(x => isLorDeck(x) && x.title === title);
+  if (old >= 0) { d.id = decks[old].id; decks[old] = d; } else decks.push(d);
+  saveDecks(); decksDirty = collDirty = true;
+  closeSheet('importSheet'); $('importText').value = '';
+  deckView = d; setTab('decks');
+  toast((old >= 0 ? 'Updated ' : 'Imported ') + deckSize(d) + ' cards' + (missing.length ? ', ' + missing.length + ' not in your collection' : ''));
+}
 function doImport(){
+  if (opts.game === 'lor') return doImportLor();
   const p = parseDeck($('importText').value);
   if (!p.cards.length && !p.cmdrName) { toast('No card lines found. Paste lines like "1 Sol Ring".'); return; }
   let cmdr = p.cmdrName ? findOwned(p.cmdrName) : null;
@@ -2136,7 +2361,7 @@ function doImport(){
   const d = {id:'d' + Date.now(), title:p.name || cmdrLabel, cmdr:cmdrLabel, ...(partnerLabel ? {partner:partnerLabel} : {}), cards, basics, score:null, warn:[], themes:[], tribes:[], fromClaude:true, missing};
   /* one saved deck per commander: an updated list replaces the old one */
   const hk = x => heads(x).slice().sort().join('|');
-  const old = decks.findIndex(x => hk(x) === hk(d));
+  const old = decks.findIndex(x => !isLorDeck(x) && hk(x) === hk(d));
   if (old >= 0) { d.id = decks[old].id; decks[old] = d; } else decks.push(d);
   saveDecks(); decksDirty = true;
   closeSheet('importSheet'); $('importText').value = '';
@@ -2258,7 +2483,7 @@ $('refresh').onclick = async () => { closeSheet('menuSheet'); toast('Updating pr
 let clearArmed = false;
 $('clear').onclick = () => {
   if (!clearArmed) { clearArmed = true; $('clear').textContent = 'Tap again to delete every ' + (opts.game === 'mtg' ? 'Magic' : 'Lorcana') + ' card'; setTimeout(() => { clearArmed = false; $('clear').textContent = 'Clear this game\'s collection'; }, 3000); return; }
-  items = items.filter(x => x.game !== opts.game); if (opts.game === 'mtg') decks = [];
+  items = items.filter(x => x.game !== opts.game); decks = decks.filter(d => dGame(d) !== opts.game);
   saveItems(); saveDecks(); session.length = 0; undoStack.length = 0; lastAdded = null; collDirty = decksDirty = true; deckView = null;
   renderAll(); closeSheet('menuSheet'); toast('Collection cleared');
 };
@@ -2358,7 +2583,7 @@ async function openLorPrecon(code){
     if (!e) e = byName.get(flat(c.nm));
     return {name:c.nm, qty:c.q, foil:c.f, card:e ? fromLor(e) : null, role:'main', basic:false};
   });
-  previewPrecon({name:x.name, type:x.type === 'Quest' ? 'Illumineer\'s Quest deck' : x.type === 'Gateway' ? 'Gateway starter deck' : 'Starter Deck', code:x.set, releaseDate:x.date}, entries, false);
+  previewPrecon({name:x.name, type:x.type === 'Quest' ? 'Illumineer\'s Quest deck' : x.type === 'Gateway' ? 'Gateway starter deck' : 'Starter Deck', code:x.set, releaseDate:x.date}, entries, 'lor');
 }
 async function openPrecon(file){
   const meta = preList.find(x => x.f === file);
@@ -2384,17 +2609,17 @@ function previewPrecon(d, entries, deckable){
   const total = entries.reduce((t, e) => t + e.qty, 0), nBasic = entries.filter(e => e.basic).reduce((t, e) => t + e.qty, 0);
   const missing = entries.filter(e => !e.card).map(e => e.name);
   const value = entries.reduce((t, e) => t + (e.card ? (e.foil ? e.card.priceFoil || e.card.price : e.card.price) * e.qty : 0), 0);
-  const isDeck = deckable && (cmdrs.length > 0 || /Deck|Kit/.test(d.type || ''));
+  const isDeck = deckable === 'lor' || deckable && (cmdrs.length > 0 || /Deck|Kit/.test(d.type || ''));
   const already = decks.some(x => x.title === d.name) || items.some(x => x.loc === d.name + ' deck');
   preDeck = {d, entries, cmdrs};
-  const loc0 = cmdrs.length || !deckable ? d.name + (/deck$/i.test(d.name) ? '' : ' deck') : opts.loc;
+  const loc0 = cmdrs.length || deckable === 'lor' ? d.name + (/deck$/i.test(d.name) ? '' : ' deck') : opts.loc;
   $('preBody').innerHTML = `<div class="pv"><img src="${esc(cmdrs[0]?.card.imgL || entries.filter(e => e.card).sort((a, b) => (b.foil - a.foil) || (b.card.price - a.card.price))[0]?.card.imgL || '')}" alt="">
     <div><h3>${esc(d.name)}</h3><div class="s">${esc(d.type || '')} · ${esc(d.code || '')} · ${esc((d.releaseDate || '').slice(0, 10))}</div>
     <p class="note">${total} cards${nBasic ? ' (' + nBasic + ' basic lands)' : ''} · about ${money(value)}${cmdrs.length ? '<br>Commander: ' + cmdrs.map(e => esc(e.name)).join(' + ') : ''}</p></div></div>
     ${already ? '<div class="warn">You already added this product once. Adding it again adds a second copy of every card.</div>' : ''}
     ${missing.length ? '<p class="note err">' + missing.length + ' cards couldn\'t be looked up and will be skipped: ' + esc(missing.slice(0, 5).join(', ')) + '</p>' : ''}
     <h4>Store the cards in</h4><input type="text" id="preLoc" value="${esc(loc0)}" style="width:100%">
-    ${isDeck ? `<label class="line">Save it as a deck too <input type="checkbox" id="preSave" ${cmdrs.length ? 'checked' : ''}></label>` : ''}
+    ${isDeck ? `<label class="line">Save it as a deck too <input type="checkbox" id="preSave" ${cmdrs.length || deckable === 'lor' && /Starter|Gateway|Quest/.test(d.type || '') ? 'checked' : ''}></label>` : ''}
     ${nBasic ? '<label class="line">Add the basic lands to my collection <input type="checkbox" id="preBasics"></label>' : ''}
     <label class="line">Show the cards in the list below <input type="checkbox" id="preShow" checked></label>
     <div class="btns"><button data-close>Cancel</button><button class="pri" id="preGo">Add ${total - nBasic} cards</button></div>`;
@@ -2416,7 +2641,12 @@ function addPrecon(loc, saveDeck, withBasics, show){
     n += e.qty;
   }
   let deckId = null;
-  if (saveDeck) {
+  if (saveDeck && entries.some(e => e.card?.game === 'lor')) {
+    const cards = [];
+    for (const e of entries) { if (!e.card) continue; const ex = cards.find(x => x.name === e.card.name); if (ex) ex.qty += e.qty; else cards.push({name:e.card.name, sec:lorSec(e.card), qty:e.qty}); }
+    deckId = 'd' + Date.now();
+    decks.push({id:deckId, game:'lor', title:d.name, cards, missing:[], basics:{}, score:null, fromPrecon:d.code}); saveDecks();
+  } else if (saveDeck) {
     const heads2 = cmdrs.map(e => e.card.name);
     const basics = {}, cards = [], seen = new Set(heads2);
     for (const e of entries) {
