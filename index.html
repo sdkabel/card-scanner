@@ -56,9 +56,11 @@ main{flex:1;display:flex;min-height:0}
 .pv img{width:100%;border-radius:6px;background:var(--bg)}
 .cam{position:relative;flex:0 0 auto;height:min(40vh,40dvh,470px);background:#000;overflow:hidden}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.guide{position:absolute;border:2px solid rgba(255,255,255,.85);border-radius:4.5%/3.2%;box-shadow:0 0 0 200vmax rgba(0,0,0,.5);transition:border-color .15s}
-.band{position:absolute;border:2px solid var(--mint);border-radius:4px;background:rgba(56,217,169,.08)}
-.guide.hit{border-color:var(--mint)}
+.guide{position:absolute;border:2px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,0,0,.38);transition:border-color .15s}
+.guide::before,.guide::after{content:'';position:absolute;left:50%;width:2px;height:8px;background:rgba(255,255,255,.7)}
+.guide::before{top:-12px}.guide::after{bottom:-12px}
+.band{display:none}
+.guide.hit{border-color:var(--mint);border-width:3px}
 .pile{position:absolute;left:8px;right:8px;bottom:8px;border-radius:12px;padding:6px 8px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .pile.new{animation:bump .35s ease-out}
 @keyframes bump{from{transform:scale(1.05)}to{transform:none}}
@@ -202,7 +204,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
       <div class="start" id="start">
         <div>
           <h2>Fit the card in the frame</h2>
-          <p id="startTip">Put the card's name in the green strip. New cards add themselves; swap to the next card after the beep.</p>
+          <p id="startTip">Hold the card close so its name fills the box. New cards add themselves; swap to the next card after the beep.</p>
           <button class="pri" id="go">Start camera</button>
           <div class="alt"><button id="photoBtn">Take a photo instead</button><button id="camCheck">Camera check</button></div>
           <div class="note camfix" id="startErr"></div>
@@ -300,7 +302,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   <label class="line">Vibrate on each add (Android) <input type="checkbox" id="optBuzz"></label>
   <label class="line">Count the same card again after a swap <input type="checkbox" id="optRepeat"></label>
   <label class="line">New cards are foil <input type="checkbox" id="optFoil"></label>
-  <label class="line">Read the set code to find the exact printing <input type="checkbox" id="optExact"></label>
+  <label class="line">Flag cards with several printings so you can pick the set (photos read the set code) <input type="checkbox" id="optExact"></label>
   <button class="opt" id="camSw" hidden style="margin-top:8px"><span>Switch camera lens</span><span id="camName"></span></button>
   <div class="btns">
     <button id="clear" style="color:var(--red)">Clear this game's collection</button>
@@ -871,7 +873,7 @@ function showPile(c){
   const p = pileFor(c), el = $('pile');
   el.hidden = false; el.style.background = p ? p.bg : ''; el.style.color = p ? p.fg : ''; el.style.borderColor = p ? 'transparent' : '';
   el.innerHTML = `<img src="${esc(c.img)}" alt=""><div class="pt"><div class="pn">${esc(p ? p.name : c.name)}</div>
-    <small>${p ? esc(c.name) + ' · ' : ''}${esc(c.setName || c.set)}${c.num ? ' #' + esc(c.num) : ''}${c.sure === false ? ' · <u>set is a guess, tap to pick</u>' : ''}</small></div>
+    <small>${p ? esc(c.name) + ' · ' : ''}${esc(c.setName || c.set)}${c.num ? ' #' + esc(c.num) : ''}${c.sure === false ? ' · <u>set is a guess, tap to change</u>' : ''}</small></div>
     <b class="pq" aria-label="${c.qty} in this place">×${c.qty}</b>
     <button data-a="plus" aria-label="Add one more copy">+1</button><button data-a="foil" aria-pressed="${!!c.foil}">Foil</button>`;
   el.classList.remove('new'); void el.offsetWidth; el.classList.add('new');
@@ -1125,8 +1127,8 @@ q.addEventListener('keydown', async e => {
    Text reader (OCR)
    ===================================================================== */
 const GAMES = {
-  mtg: {band:{l:.055, r:.72, t:.03, b:.105}, th:120, psm:'6', chars:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ',-"},
-  lor: {band:{l:.04, r:.88, t:.532, b:.632}, narrow:.6, th:190, psm:'6', chars:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 '.,-!&?"}
+  mtg: {band:{l:0, r:1, t:0, b:1}, aspect:4.2, th:150, psm:'6', chars:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ',-"},
+  lor: {band:{l:0, r:1, t:0, b:1}, aspect:3.4, narrow:.78, th:200, psm:'6', chars:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 '.,-!&?"}
 };
 let worker = null, ocrState = 'idle', ocrMsg = '';
 function showOcr(){ if (camOn && ocrState !== 'ready') status(ocrMsg); }
@@ -1158,8 +1160,9 @@ const video = $('video'), cam = $('cam'), guide = $('guide'), band = $('band');
 let stream, track, camOn = false, paused = false, guideBox = {x:0, y:0, w:0, h:0};
 function layout(){
   const W = cam.clientWidth, H = cam.clientHeight; if (!W || !H) return;
-  let h = H * .93, w = h * 63 / 88;
-  if (w > W * .82) { w = W * .82; h = w * 88 / 63; }
+  /* a reading box: the card's name is held up close so it fills this box */
+  let w = W * .86, h = w / GAMES[opts.game].aspect;
+  if (h > H * .45) { h = H * .45; w = h * GAMES[opts.game].aspect; }
   guideBox = {x:(W - w) / 2, y:(H - h) / 2, w, h};
   Object.assign(guide.style, {left:guideBox.x + 'px', top:guideBox.y + 'px', width:w + 'px', height:h + 'px'});
   const b = GAMES[opts.game].band;
@@ -1178,24 +1181,39 @@ function bandInVideo(narrow, rect){
 
 /* Image treatments, cycled frame to frame so at least one suits the card:
    0 brightness + global threshold, 1 brightness + local threshold, 2 lowest colour channel + threshold
-   (makes white letters stand out from coloured banners), 3 contrast-stretched grey. */
+   (makes white letters stand out from coloured banners), 3 contrast-stretched grey.
+   Lorcana uses "whiteness" instead of brightness for 0 and 1. */
 const work = document.createElement('canvas'), wctx = work.getContext('2d', {willReadFrequently:true});
 const out = document.createElement('canvas'), octx = out.getContext('2d');
 let variant = 0;
+function otsu(hist, from){
+  let n = 0, sum = 0; for (let i = from; i < 256; i++) { n += hist[i]; sum += i * hist[i]; }
+  let sB = 0, wB = 0, best = 0, th = from;
+  for (let i = from; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, val = wB * wF * (mB - mF) ** 2; if (val > best) { best = val; th = i; } }
+  return th;
+}
 function grabBand(v, rect, th0, from){
   const r = from || bandInVideo(v % 2 === 0, rect), TH = th0 || GAMES[opts.game].th, M = 16;
   const w = Math.max(40, Math.round(r.w * TH / r.h)), h = TH, n = w * h;
   work.width = w; work.height = h;
   wctx.drawImage(from ? from.img : video, r.x, r.y, r.w, r.h, 0, 0, w, h);
   const img = wctx.getImageData(0, 0, w, h), d = img.data;
-  const g = new Uint8Array(n), useMin = !rect && (v === 2 || opts.game === 'lor' && v !== 3);
-  for (let i = 0; i < n; i++) { const R = d[i*4], G = d[i*4+1], B = d[i*4+2]; g[i] = useMin ? Math.min(R, G, B) : (R * 299 + G * 587 + B * 114) / 1000 | 0; }
+  /* Lorcana names are white on coloured banners: "whiteness" (bright and colourless) keeps the letters and drops the ink colour and the art */
+  const lor = opts.game === 'lor' && !rect, white = lor && v < 2, useMin = !rect && v === 2;
+  const g = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const R = d[i*4], G = d[i*4+1], B = d[i*4+2], lo = Math.min(R, G, B);
+    g[i] = white ? Math.max(0, lo - (Math.max(R, G, B) - lo) * .8) | 0 : useMin ? lo : (R * 299 + G * 587 + B * 114) / 1000 | 0;
+  }
   const hist = new Uint32Array(256); for (let i = 0; i < n; i++) hist[g[i]]++;
-  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
-  let sB = 0, wB = 0, best = 0, th = 128;
-  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, val = wB * wF * (mB - mF) ** 2; if (val > best) { best = val; th = i; } }
-  let dark = 0; for (let i = 0; i < n; i++) if (g[i] <= th) dark++;
-  const lightText = dark > n * .5;
+  let th = otsu(hist, 0), dark = 0; for (let i = 0; i < n; i++) if (g[i] <= th) dark++;
+  let lightText = dark > n * .5;
+  if (lor && v !== 3) {
+    /* Lorcana names are always light. Letters cover a small part of the box, so when the light side is
+       large (white letters on a pale grey Steel banner) split the light side again. */
+    lightText = true;
+    for (let k = 0; k < 2 && n - dark > n * .3; k++) { const t2 = otsu(hist, th + 1); if (t2 <= th) break; th = t2; dark = 0; for (let i = 0; i < n; i++) if (g[i] <= th) dark++; }
+  }
   const o = new Uint8Array(n);
   if (v === 1) {
     const S = new Float64Array((w + 1) * (h + 1));
@@ -1279,19 +1297,34 @@ function matchLor(raw){
    A card is only accepted from a frame that has been still for a quarter second. */
 const mcv = document.createElement('canvas'); mcv.width = 36; mcv.height = 50;
 const mctx = mcv.getContext('2d', {willReadFrequently:true});
-const MOVE = 6, BIG = 14;
+mctx.imageSmoothingQuality = 'high';
+const MOVE = 8, BIG = 14;
 let mPrev = null, stillSince = 0, bigMoveAt = 0, lastDiff = 0;
 function sampleMotion(){
   if (!camOn || !video.videoWidth || document.hidden || opts.tab !== 'scan') return;
   try {
-    const r = bandInVideo(false, {l:0, r:1, t:0, b:1});
+    const r = bandInVideo(false, {l:0, r:1, t:-1, b:2});
     mctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, 36, 50);
     const d = mctx.getImageData(0, 0, 36, 50).data, n = 1800, g = new Uint8Array(n);
-    for (let i = 0; i < n; i++) g[i] = (d[i*4] + 2 * d[i*4+1] + d[i*4+2]) >> 2;
+    const g0 = new Uint8Array(n);
+    for (let i = 0; i < n; i++) g0[i] = (d[i*4] + 2 * d[i*4+1] + d[i*4+2]) >> 2;
+    /* soften it so sharp edges shifting by a few pixels don't read as motion */
+    for (let y = 0; y < 50; y++) for (let x = 0; x < 36; x++) {
+      let s = 0, c = 0;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(49, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(35, x + 1); xx++) { s += g0[yy * 36 + xx]; c++; }
+      g[y * 36 + x] = s / c;
+    }
     const now = performance.now();
     if (mPrev) {
-      let sum = 0; for (let i = 0; i < n; i++) sum += Math.abs(g[i] - mPrev[i]);
-      lastDiff = sum / n;
+      /* compare against the last sample shifted up to one cell each way, so the small shake of a hand
+         holding a card up close doesn't count as movement, while a new card does */
+      let best = Infinity;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        let sum = 0, cnt = 0;
+        for (let y = 1; y < 49; y++) for (let x = 1; x < 35; x++) { sum += Math.abs(g[y * 36 + x] - mPrev[(y + dy) * 36 + x + dx]); cnt++; }
+        best = Math.min(best, sum / cnt);
+      }
+      lastDiff = best;
       if (lastDiff > MOVE) { stillSince = 0; if (lastDiff > BIG) bigMoveAt = now; }
       else if (!stillSince) stillSince = now;
     }
@@ -1347,9 +1380,9 @@ const prefSets = [];
 const prefPrinting = list => { for (const s of prefSets) { const p = list.find(x => x.set === s); if (p) return p; } return null; };
 
 /* scanning loop */
-let reads = [], readsAt = 0, stickyV = null, emptyRun = 0, lastAdded = null, forceScan = 0, forceBest = null;
+let reads = [], readsAt = 0, stickyV = null, emptyRun = 0, lastAdded = null, addedAt = 0, forceScan = 0, forceBest = null;
 function scanned(card, exact){
-  lastAdded = card.name;
+  lastAdded = card.name; addedAt = performance.now();
   const it = addCard(card);
   it.sure = exact !== false;
   guide.classList.add('hit'); setTimeout(() => guide.classList.remove('hit'), 500);
@@ -1368,7 +1401,7 @@ async function confirmName(e, forced){
     /* the printings download while the set line at the bottom of the card is being read */
     const lorList = game === 'lor' ? (lorByLabel.get(label) || []).map(fromLor) : null;
     const listP = lorList ? Promise.resolve(lorList) : mtgPrints(label);
-    const texts = !lorList || lorList.length > 1 ? await readSetLine() : [];
+    const texts = [];   /* up close the set line is out of view: newest printing, tap the banner to change it */
     const list = await listP;
     if (list.length) {
       let p = null;
@@ -1380,8 +1413,6 @@ async function confirmName(e, forced){
   if (!card) card = await cardFor(game, label, e.fid);
   if (!card) {
     card = pendingCard(game, label, e.fid);
-    /* offline: keep what the set line says so the exact printing can be worked out later */
-    if (card && opts.exact && worker) card.hint = (await readSetLine()).join('\n');
   }
   if (!card) { status('Found "' + esc(label) + '" but couldn\'t load it. Check your connection.'); return; }
   scanned(card, exact);
@@ -1396,7 +1427,8 @@ async function scanOnce(){
   if (forced) forceScan--;
   const letters = text.replace(/[^A-Za-z]/g, '').length;
   if (letters < 3) {
-    if (++emptyRun >= 4) { lastAdded = null; reads = []; if (!forced) status('Looking for a card…'); }
+    /* a blank read only means the card is gone if the view also changed; a short name can read blank while held still */
+    if (++emptyRun >= 4) { if (bigMoveAt > addedAt) lastAdded = null; reads = []; if (!forced) status('Looking for a card…'); }
   } else emptyRun = 0;
   const ix = opts.game === 'mtg' ? mtgIx : lorIx;
   let m = letters >= 3 && ix ? (opts.game === 'lor' ? matchLor(data.text || '') : matchLines(ix, data.text || '')) : null;
@@ -2693,8 +2725,8 @@ document.querySelectorAll('.nav button').forEach(b => b.onclick = () => setTab(b
 async function setGame(g){
   opts.game = g; saveOpts();
   $('gMtg').setAttribute('aria-pressed', g === 'mtg'); $('gLor').setAttribute('aria-pressed', g === 'lor');
-  $('startTip').textContent = g === 'mtg' ? 'Put the card\'s name in the green strip at the top. New cards add themselves; swap to the next card after the beep.'
-    : 'Put the name and subtitle banner in the green strip across the middle. New cards add themselves; swap to the next card after the beep.';
+  $('startTip').textContent = g === 'mtg' ? 'Hold the card close so its name fills the box. New cards add themselves; swap to the next card after the beep.'
+    : 'Hold the card close so the name and subtitle fill the box. New cards add themselves; swap to the next card after the beep.';
   if (selMode) setSel(false);
   resetFilters(); fillSelects(); layout(); updateScanBar();
   lastAdded = null; reads = []; $('pile').hidden = true; deckView = null;
