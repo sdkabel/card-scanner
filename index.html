@@ -6,186 +6,266 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1412">
+<meta name="theme-color" content="#0a0d0c">
 <title>Card Scanner</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1412'/%3E%3Crect x='17' y='9' width='30' height='44' rx='4' fill='none' stroke='%23e9c46a' stroke-width='4'/%3E%3Crect x='12' y='18' width='40' height='6' fill='%2338d9a9'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a tool for sorting a big box of cards fast; quiet, dark, high contrast
-   IDEA: a card sleeve under a scanner bed light, then sorted into labelled piles
-   PICTURE: the live camera with a card-shaped guide and a lit name strip; big pile labels
-   COLOUR and TYPE: felt-green black, sleeve gold, scan-light mint; Barlow Condensed + Barlow
-   LAYOUT: header with game switch, three tabs (Scan, Collection, Decks) on a bottom bar */
-:root{--bg:#0f1412;--panel:#18201d;--panel2:#1f2925;--line:#2a3531;--ink:#eef3f0;--dim:#9aaba4;--gold:#e9c46a;--mint:#38d9a9;--red:#ff6b5b;color-scheme:dark}
+/* VOICE: a quiet, fast tool for sorting a box of cards; dark, calm, one accent
+   LAYOUT: game switch and settings on top; Scan, Collection, Decks on a bottom bar
+   COLOUR and TYPE: near-black surfaces, mint for actions, gold for money; Inter */
+:root{--bg:#0a0d0c;--panel:#141918;--panel2:#1d2422;--panel3:#26302d;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13);
+  --ink:#eef2f0;--dim:#8d9a95;--gold:#f2c86b;--mint:#3ddcab;--mintInk:#03261a;--red:#ff7262;--r:14px;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{height:100%}
-body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);-webkit-tap-highlight-color:transparent}
-button,select,input{font:inherit;color:inherit}
-button{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;cursor:pointer;touch-action:manipulation}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
-button.pri{background:var(--mint);color:#06281d;border-color:var(--mint);font-weight:600}
-button:disabled{opacity:.45}
-select{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
-input[type=search],input[type=text],input[type=number]{min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
-h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.1;margin:0}
-.top{display:flex;align-items:center;gap:8px;padding:8px 12px 6px}
-.top h1{font:700 21px/1 "Barlow Condensed",sans-serif;margin:0;flex:1;white-space:nowrap}
-.seg{display:grid;grid-auto-flow:column;gap:3px;padding:3px;background:var(--panel);border-radius:11px}
-.seg button{border:0;background:none;min-height:38px;padding:0 12px;font-weight:600;color:var(--dim);border-radius:8px}
-.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
-.icon{width:44px;padding:0;display:grid;place-items:center;flex:none}
-.icon svg{width:22px;height:22px}
-.icon.on{background:var(--gold);color:#2a1e00;border-color:var(--gold)}
+body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;background:var(--panel2);border-radius:12px;padding:0 14px;cursor:pointer;touch-action:manipulation;font-weight:500;transition:background .15s,transform .1s}
+button:active{transform:scale(.98)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button.pri{background:var(--mint);color:var(--mintInk);font-weight:600}
+button:disabled{opacity:.4}
+button.danger{color:var(--red)}
+.link{background:none;min-height:40px;padding:0 6px;color:var(--mint);font-weight:500}
+select{min-height:44px;background:var(--panel2);border:0;border-radius:12px;padding:0 12px;font-size:16px}
+input[type=search],input[type=text],input[type=number],textarea{min-height:44px;background:var(--panel2);border:1px solid transparent;border-radius:12px;padding:0 14px;font-size:16px}
+input::placeholder,textarea::placeholder{color:#6d7a75}
+h2,h3,h4{font-weight:650;letter-spacing:-.01em;line-height:1.2;margin:0}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
+.top .seg{flex:1}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;background:var(--panel);border-radius:13px}
+.seg button{background:none;min-height:36px;padding:0 10px;font-weight:550;color:var(--dim);border-radius:10px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--panel3);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.icon{width:44px;padding:0;display:grid;place-items:center;flex:none;background:var(--panel)}
+.icon svg{width:21px;height:21px}
+.icon.on{background:var(--gold);color:#2a1e00}
 main{flex:1;display:flex;min-height:0}
 .tab{flex:1;display:flex;flex-direction:column;min-height:0}
-.scroll{flex:1;overflow-y:auto;min-height:0;padding:0 12px 12px}
-.nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
-.nav button{border:0;background:none;border-radius:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--dim)}
-.nav button svg{width:22px;height:22px}
-.nav button[aria-pressed=true]{color:var(--mint)}
-.modes{margin:0 12px 8px}
-.modes.seg{grid-template-columns:1fr 1fr 1fr}
-.modes.seg button{padding:0 6px}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:6px;min-height:56px;padding:6px 12px}
+.scroll{flex:1;overflow-y:auto;min-height:0;padding:0 14px 16px}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);background:rgba(10,13,12,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.nav button{background:none;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:550;color:var(--dim)}
+.nav button svg{width:22px;height:22px;padding:4px 18px;box-sizing:content-box;border-radius:999px;transition:background .15s}
+.nav button[aria-pressed=true]{color:var(--ink)}
+.nav button[aria-pressed=true] svg{background:rgba(61,220,171,.16);color:var(--mint)}
+.modes{margin:0 14px 10px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:6px;min-height:58px;padding:8px 14px}
 .prow .s{white-space:normal}
-.pv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
-.pv img{width:100%;border-radius:6px;background:var(--bg)}
-.cam{position:relative;flex:0 0 auto;height:min(40vh,40dvh,470px);background:#000;overflow:hidden}
+.pv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start}
+.pv img{width:100%;border-radius:7px;background:var(--bg)}
+/* camera */
+.cam{position:relative;flex:0 0 auto;height:min(48vh,48dvh,520px);background:#000;overflow:hidden;margin:0 14px;border-radius:20px}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.guide{position:absolute;border:2px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,0,0,.38);transition:border-color .15s}
-.guide::before,.guide::after{content:'';position:absolute;left:50%;width:2px;height:8px;background:rgba(255,255,255,.7)}
-.guide::before{top:-12px}.guide::after{bottom:-12px}
+.guide{position:absolute;border:2px solid rgba(255,255,255,.92);border-radius:12px;box-shadow:0 0 0 200vmax rgba(0,0,0,.42);transition:border-color .15s,box-shadow .15s}
+.guide::before,.guide::after{content:'';position:absolute;left:50%;width:2px;height:8px;margin-left:-1px;background:rgba(255,255,255,.7)}
+.guide::before{top:-13px}.guide::after{bottom:-13px}
 .band{display:none}
-.guide.hit{border-color:var(--mint);border-width:3px}
-.pile{position:absolute;left:8px;right:8px;bottom:8px;border-radius:12px;padding:6px 8px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.guide.hit{border-color:var(--mint);box-shadow:0 0 0 200vmax rgba(0,0,0,.42),0 0 18px rgba(61,220,171,.55)}
+.hud{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:flex-start;z-index:2;pointer-events:none}
+.hud>*{pointer-events:auto}
+.status{flex:1;font-size:13px;line-height:1.35;color:#dfe7e3;background:rgba(10,13,12,.7);backdrop-filter:blur(8px);border-radius:12px;padding:7px 11px;align-self:flex-start;max-width:max-content;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.status b{color:var(--mint);font-weight:600}
+.hud .icon{width:40px;min-height:40px;border-radius:999px;background:rgba(10,13,12,.7);backdrop-filter:blur(8px)}
+.hud .icon.on{background:var(--gold);color:#2a1e00}
+.err{color:var(--red)}
+.pile{position:absolute;left:10px;right:10px;bottom:10px;border-radius:16px;padding:7px 8px 7px 7px;display:flex;align-items:center;gap:9px;background:rgba(20,25,24,.94);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:2}
 .pile.new{animation:bump .35s ease-out}
-@keyframes bump{from{transform:scale(1.05)}to{transform:none}}
-.pile img{width:34px;height:47px;object-fit:cover;border-radius:3px;flex:none;background:var(--bg)}
+@keyframes bump{from{transform:scale(1.04)}to{transform:none}}
+.pile img{width:34px;height:47px;object-fit:cover;border-radius:4px;flex:none;background:var(--bg)}
 .pile .pt{flex:1}
-.pile .pn{font:700 22px/1.05 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pile small{display:block;font:500 12px/1.3 Barlow,sans-serif;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pile .pq{font:700 24px/1 "Barlow Condensed",sans-serif;flex:none}
-.pile button{flex:none;min-height:44px;min-width:44px;padding:0 10px;background:rgba(0,0,0,.28);color:inherit;border:1px solid currentColor;font-weight:600}
-.pile button[aria-pressed=true]{background:var(--gold);color:#2a1e00;border-color:var(--gold)}
-.nag{display:flex;gap:8px;align-items:center;margin:0 12px 8px;padding:8px 10px;border:1px solid var(--gold);border-radius:10px;font-size:14px}
-.nag span{flex:1}
-.nag button{min-height:38px;font-size:14px;flex:none}
-.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,20,18,.92);text-align:center;padding:16px;overflow-y:auto}
-.start .alt{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-.start .alt button{min-height:40px;font-size:14px}
-.diag{text-align:left;font-size:13px;line-height:1.5;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px auto 0;max-width:36ch}
+.pile .pn{font:650 17px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pile small{display:block;font-size:12px;line-height:1.3;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pile .pq{font:700 18px/1 Inter,system-ui,sans-serif;flex:none;font-variant-numeric:tabular-nums}
+.pile button{flex:none;min-height:40px;min-width:44px;padding:0 10px;background:rgba(255,255,255,.1);color:inherit;font-weight:600;font-size:14px}
+.pile button[aria-pressed=true]{background:var(--gold);color:#2a1e00}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#18211e,#0c100f 75%);text-align:center;padding:56px 18px 18px;overflow-y:auto;z-index:1}
+.start .alt{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin-top:12px}
+.start h2{font-size:22px}
+.start p{color:var(--dim);max-width:32ch;margin:6px auto 16px;font-size:14px}
+.start .pri{min-width:200px;min-height:50px;font-size:16px;border-radius:999px}
+.diag{text-align:left;font-size:13px;line-height:1.5;background:var(--panel);border-radius:12px;padding:12px;margin:12px auto 0;max-width:36ch}
 .diag b{color:var(--ink)}
 .camfix{text-align:left;max-width:38ch;margin:8px auto 0}
-.start h2{font-size:28px}
-.start p{color:var(--dim);max-width:32ch;margin:6px auto 14px;font-size:15px}
-.start button{min-width:200px;font-size:18px}
-.camctl{display:flex;gap:8px;align-items:center;padding:8px 12px}
-.status{flex:1;font-size:14px;line-height:1.3;color:var(--dim)}
-.status b{color:var(--mint);font-weight:600}
-.err{color:var(--red)}
-.snap{flex:none;font-weight:600}
-.scanbar{display:flex;gap:8px;padding:0 12px 8px}
-.scanbar button{flex:1;min-height:40px;font-size:14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scanbar b{color:var(--gold);font-weight:600}
-.typebox{padding:0 12px 8px;position:relative;z-index:3}
-.typebox input{width:100%;min-height:48px;font-size:17px}
-.sug{position:absolute;left:12px;right:12px;top:100%;margin-top:-4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:46vh;overflow-y:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
-.sug button{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:6px 10px;min-height:52px}
+.nag{display:flex;gap:8px;align-items:center;margin:10px 14px 0;padding:8px 8px 8px 14px;background:rgba(242,200,107,.1);border-radius:14px;font-size:14px}
+.nag span{flex:1}
+.nag button{min-height:38px;font-size:14px;flex:none}
+.scanbar{display:flex;gap:8px;padding:10px 14px 0;align-items:center}
+.scanbar .chipbtn{flex:1 1 0}
+.chipbtn{min-height:42px;font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px;display:flex;flex-direction:column;justify-content:center;line-height:1.2;border-radius:12px}
+.chipbtn small{color:var(--dim);font-size:11px;font-weight:500}
+.chipbtn b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.snap{flex:none;min-height:42px;padding:0 16px}
+.typebox{padding:0 14px 4px;position:relative;z-index:3}
+.typebox input{width:100%;min-height:50px;font-size:17px}
+.sug{position:absolute;left:14px;right:14px;top:100%;margin-top:4px;background:var(--panel2);border-radius:14px;max-height:46vh;overflow-y:auto;box-shadow:0 14px 34px rgba(0,0,0,.6)}
+.sug button{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:6px 12px;min-height:54px}
 .sug button:last-child{border-bottom:0}
-.sug img{width:36px;height:50px;object-fit:cover;border-radius:3px;background:var(--bg)}
+.sug img{width:36px;height:50px;object-fit:cover;border-radius:4px;background:var(--bg)}
 .sug .plus{color:var(--mint);font-weight:700;font-size:20px;text-align:center}
 .sug .msg{padding:12px;color:var(--dim);font-size:14px}
-.n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.p{font-size:14px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
-.sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:8px 12px 6px;border-bottom:1px solid var(--line)}
-.sum .big{font:700 24px/1 "Barlow Condensed",sans-serif;color:var(--gold)}
-.sum .dim{color:var(--dim);font-size:14px;flex:1}
-.sum button{min-height:36px;font-size:14px}
-.empty{color:var(--dim);text-align:center;padding:22px 10px;font-size:15px}
-.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.p{font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:14px 14px 6px}
+.sum .big{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--gold);font-variant-numeric:tabular-nums}
+.sum .dim{color:var(--dim);font-size:13px;flex:1}
+.sum button{min-height:34px;font-size:13px}
+.empty{color:var(--dim);text-align:center;padding:26px 16px;font-size:14px;max-width:34ch;margin:0 auto}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
 .row.new{animation:pop .7s ease-out}
-@keyframes pop{from{background:rgba(56,217,169,.25)}to{background:transparent}}
-.row img,.thumb{width:40px;height:56px;object-fit:cover;border-radius:3px;background:var(--panel)}
+@keyframes pop{from{background:rgba(61,220,171,.22)}to{background:transparent}}
+.row img,.thumb{width:40px;height:56px;object-fit:cover;border-radius:4px;background:var(--panel)}
 .ctl{display:flex;align-items:center;gap:4px}
-.ctl button{width:34px;min-height:34px;padding:0;border-radius:8px}
-.ctl .q{width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.ctl button{width:34px;min-height:34px;padding:0;border-radius:10px;font-size:17px}
+.ctl .q{width:24px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
 .ctl .p{width:56px;text-align:right}
-.gh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:14px 0 4px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
-.gh h3{font-size:20px}
-.gh span{font-size:13px;color:var(--dim);white-space:nowrap}
-.cbar{display:flex;gap:8px;padding:0 12px 8px}
-.cbar input{flex:1}
-.cbar .badge{background:var(--mint);color:#06281d;border-radius:999px;padding:0 6px;font-size:12px;margin-left:4px}
-.crow{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 8px}
-.crow label{font-size:12px;color:var(--dim);display:grid;gap:2px}
+.qp{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.qp .qx{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.gh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:18px 0 6px;position:sticky;top:0;background:var(--bg);z-index:1}
+.gh h3{font-size:15px}
+.gh span{font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cbar{display:flex;gap:8px;padding:0 14px 8px}
+.searchf{flex:1;position:relative}
+.searchf svg{position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;color:var(--dim);pointer-events:none}
+.searchf input{width:100%;padding-left:38px}
+.cbar .icon{position:relative;background:var(--panel2)}
+.badge{position:absolute;top:-4px;right:-4px;background:var(--mint);color:var(--mintInk);border-radius:999px;min-width:18px;height:18px;padding:0 5px;font-size:11px;font-weight:700;display:grid;place-items:center}
+.crow{display:flex;gap:8px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+.pillsel{position:relative;display:flex;align-items:center;background:var(--panel2);border-radius:999px;padding-left:12px;flex:none}
+.pillsel span{font-size:12px;color:var(--dim);white-space:nowrap;margin-right:6px}
+.pillsel select{background:none;min-height:36px;font-size:13px;font-weight:550;padding:0 26px 0 6px;appearance:none;-webkit-appearance:none}
+.pillsel::after{content:'';position:absolute;right:12px;top:50%;width:6px;height:6px;margin-top:-5px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+.crow button{min-height:36px;border-radius:999px;font-size:13px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
-.chip{min-height:38px;border-radius:999px;padding:0 12px;font-size:14px}
-.chip[aria-pressed=true]{background:var(--mint);color:#06281d;border-color:var(--mint);font-weight:600}
-.pip{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:2px;vertical-align:-1px;border:1px solid rgba(255,255,255,.45)}
+.chip{min-height:36px;border-radius:999px;padding:0 13px;font-size:13px}
+.chip[aria-pressed=true]{background:var(--mint);color:var(--mintInk);font-weight:600}
+.pip{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:2px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+/* sheets */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:9}
-.sheet.open{display:flex}
-.sheet>div{background:var(--panel);width:100%;max-height:88vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
-.sheet h3{font-size:24px;margin-bottom:8px}
-.sheet h4{margin:16px 0 4px;font-size:14px;color:var(--dim);font-weight:600}
-.opt{display:flex;justify-content:space-between;gap:10px;width:100%;margin-bottom:6px;text-align:left;align-items:center}
-.opt span:last-child{color:var(--dim);white-space:nowrap}
-.sheet label.line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.sheet label.line input[type=checkbox]{width:22px;height:22px;accent-color:var(--mint);flex:none}
+.sheet.open{display:flex;animation:fade .15s}
+.sheet>div{background:var(--panel);width:100%;max-height:90vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:22px 16px calc(16px + env(safe-area-inset-bottom));position:relative;animation:up .22s cubic-bezier(.2,.8,.2,1)}
+.sheet>div::before{content:'';position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line2)}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+@keyframes fade{from{background:rgba(0,0,0,0)}}
+.sheet h3{font-size:20px;margin-bottom:6px}
+.sheet h4{margin:18px 0 6px;font-size:12px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.sheet .opt,.sheet .sel{background:var(--panel2)}
+.opt{display:flex;justify-content:space-between;gap:10px;width:100%;margin-bottom:6px;text-align:left;align-items:center;min-height:48px}
+.opt span:last-child{color:var(--dim);white-space:nowrap;font-size:14px}
+.sheet label.line,label.line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.sheet label.line:last-of-type{border-bottom:0}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:999px;background:var(--panel3);position:relative;flex:none;cursor:pointer;transition:background .15s;margin:0}
+input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#cfd8d4;transition:transform .15s}
+input[type=checkbox]:checked{background:var(--mint)}
+input[type=checkbox]:checked::after{transform:translateX(18px);background:#fff}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .btns button{flex:1 1 140px}
 .note{font-size:13px;color:var(--dim);margin:8px 0 0}
-.detail{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;align-items:start}
-.detail img{width:100%;border-radius:8px;background:var(--bg)}
-.oracle{font-size:14px;line-height:1.45;white-space:pre-line;margin-top:8px;color:var(--ink)}
-.qtyrow{display:flex;align-items:center;gap:8px;margin-top:10px}
-.qtyrow button{width:44px;padding:0}
-.row.picked{background:rgba(56,217,169,.14)}
-.ck{width:30px;height:30px;border:2px solid var(--dim);border-radius:8px;display:grid;place-items:center;font-weight:700;color:transparent}
-.picked .ck{background:var(--mint);border-color:var(--mint);color:#06281d}
-.selbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel)}
-.selbar b{flex:1 1 100%;font-size:14px}
-.selbar button{flex:1 1 auto;min-height:40px;font-size:14px;padding:0 10px}
-.dk{color:var(--mint);font-weight:600}
+.group{background:var(--panel2);border-radius:16px;overflow:hidden;margin-top:6px}
+.group>button,.group>label{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;background:none;border-radius:0;padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);font-weight:500}
+.group>:last-child{border-bottom:0}
+.group>button span+span{color:var(--dim);font-size:13px;font-weight:400;white-space:nowrap}
+.group>button::after{content:'';width:7px;height:7px;border:solid var(--dim);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);flex:none}
+.group small{display:block;color:var(--dim);font-size:12px;font-weight:400;margin-top:2px}
+.detail{display:grid;grid-template-columns:minmax(0,140px) minmax(0,1fr);gap:16px;align-items:start}
+.detail img{width:100%;border-radius:9px;background:var(--bg);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.detail h3{font-size:20px}
+.oracle{font-size:14px;line-height:1.5;white-space:pre-line;margin-top:10px;color:#cdd6d2}
+.qtyrow{display:flex;align-items:center;gap:6px;margin-top:12px;background:var(--panel2);border-radius:12px;padding:3px;width:max-content}
+.qtyrow button{width:40px;min-height:38px;padding:0;background:var(--panel3);border-radius:10px;font-size:18px}
+.qtyrow b{min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+.qtyrow .s{padding-right:10px}
+.row.picked{background:rgba(61,220,171,.1)}
+.ck{width:26px;height:26px;border:2px solid var(--panel3);border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:transparent}
+.picked .ck{background:var(--mint);border-color:var(--mint);color:var(--mintInk)}
+.selbar{padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-radius:20px 20px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.4)}
+.selhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.selhead b{flex:1;font-size:14px;font-weight:600}
+.selhead button{min-height:36px}
+.selacts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.selacts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font-size:11.5px;line-height:1.15;padding:4px;text-align:center}
+.selacts svg{width:20px;height:20px}
+.selacts button[hidden]{display:none}
+.dk{color:var(--mint);font-weight:550}
 .dkrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .dkrow span{flex:1}
-.dkrow button{min-height:40px}
-.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast.show{opacity:1}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
-.card p{margin:6px 0 0;color:var(--dim);font-size:15px}
-.cmd{display:grid;grid-template-columns:48px minmax(0,1fr) 52px;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 10px;margin-top:8px;min-height:72px}
-.cmd img{width:48px;height:67px;object-fit:cover;border-radius:4px}
-.score{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--gold);text-align:right}
-.meter{height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}
-.meter i{display:block;height:100%;background:var(--mint)}
-.dhead{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;margin-top:12px}
-.dhead img{width:100%;border-radius:8px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
-.stats div{background:var(--panel);border-radius:8px;padding:6px 8px;font-size:12px;color:var(--dim)}
-.stats b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
-.curve{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;align-items:end;height:84px;margin-top:12px}
-.curve div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--dim)}
-.curve i{display:block;width:100%;background:var(--mint);border-radius:3px 3px 0 0;min-height:2px}
-.warn{background:rgba(255,107,91,.1);border:1px solid rgba(255,107,91,.35);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px}
+.dkrow button{min-height:38px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:#f4f7f5;color:#0a0d0c;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:10;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.card{background:var(--panel);border-radius:18px;padding:16px;margin-top:12px}
+.card p{margin:6px 0 0;color:var(--dim);font-size:14px}
+.card h3{font-size:17px}
+.sect{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 0 4px}
+.sect h3{font-size:17px}
+.sect span{font-size:12px;color:var(--dim)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.acts button{display:flex;align-items:center;gap:10px;min-height:52px;text-align:left;font-size:14px;line-height:1.2;padding:8px 12px;background:var(--panel)}
+.acts svg{width:20px;height:20px;flex:none;color:var(--mint)}
+.cmd{display:grid;grid-template-columns:44px minmax(0,1fr) 48px;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;margin-top:8px;min-height:74px;background:var(--panel);border-radius:16px}
+.cmd img{width:44px;height:61px;object-fit:cover;border-radius:5px;background:var(--panel2)}
+.score{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--gold);text-align:right;font-variant-numeric:tabular-nums}
+.meter{height:4px;background:var(--panel3);border-radius:2px;margin-top:7px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--mint);border-radius:2px}
+details.how{margin-top:10px;font-size:13px;color:var(--dim)}
+details.how summary{cursor:pointer;color:var(--mint);font-weight:500;list-style:none;min-height:32px;display:flex;align-items:center}
+details.how summary::-webkit-details-marker{display:none}
+details.how p{margin:4px 0 0}
+.dnav{display:flex;align-items:center;gap:6px;margin:6px -6px 0}
+.dnav .link{display:flex;align-items:center;gap:4px;padding:0 6px}
+.dnav .link svg{width:18px;height:18px}
+.more{position:relative}
+.more summary{list-style:none;min-height:44px;width:48px;display:grid;place-items:center;background:var(--panel2);border-radius:12px;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more summary svg{width:20px;height:20px}
+.more[open] summary{background:var(--panel3)}
+.more .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:210px;background:var(--panel2);border-radius:14px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.6);display:grid;gap:2px}
+.more .menu button{background:none;text-align:left;min-height:44px;width:100%}
+.more .menu button:hover{background:var(--panel3)}
+.more .menu .rn{display:flex;gap:6px;padding:4px}
+.more .menu .rn input{flex:1;min-height:40px}
+.more .menu .rn button{width:auto;background:var(--panel3);min-height:40px}
+.dbar{display:flex;gap:8px;margin-top:14px}
+.dbar>button{flex:1;white-space:nowrap;padding:0 10px}
+.dhead{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;margin-top:8px}
+.dhead img{width:100%;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.dhead h2{font-size:24px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.stats div{background:var(--panel);border-radius:12px;padding:8px 10px;font-size:11px;color:var(--dim);line-height:1.25}
+.stats b{display:block;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.curve{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;align-items:end;height:88px;margin-top:16px;padding:10px 12px 8px;background:var(--panel);border-radius:16px;box-sizing:content-box}
+.curve div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--dim);gap:2px}
+.curve i{display:block;width:100%;background:var(--mint);border-radius:4px 4px 1px 1px;min-height:2px;opacity:.9}
+.warn{background:rgba(255,114,98,.09);border-radius:14px;padding:10px 14px;margin-top:10px;font-size:14px}
 .warn li{margin:2px 0}
 .why{font-size:12px;color:var(--mint)}
+.group>label.line{padding:10px 14px;margin:0}
+.group>label.line small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.group>.opt{margin:0;background:none}
+#bulkMove{display:none!important}
+.status:empty{display:none}
+.hud{justify-content:flex-end}
+.hud .status{margin-right:auto}
+#pause:disabled{display:none}
+.group>button>span{flex:1;white-space:normal}
+.crow{overflow:visible}
+.crow .pillsel{flex:0 1 auto}
+.pillsel select{flex:1;width:auto;field-sizing:content;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.selacts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 @media(min-width:820px){body{max-width:760px;margin:0 auto;border-inline:1px solid var(--line)}}
-@media(prefers-reduced-motion:reduce){.row.new,.pile.new{animation:none}}
+@media(prefers-reduced-motion:reduce){.row.new,.pile.new,.sheet.open,.sheet>div{animation:none}}
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>Card Scanner</h1>
   <div class="seg" role="group" aria-label="Game">
     <button id="gMtg" data-g="mtg">Magic</button>
     <button id="gLor" data-g="lor">Lorcana</button>
   </div>
-  <button class="icon" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button class="icon" id="menu" aria-label="Settings and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
 <main>
@@ -193,31 +273,30 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <section class="tab" id="tabScan">
   <div class="modes seg" role="group" aria-label="How to add cards">
     <button id="mScan">Camera</button>
-    <button id="mType">Type names</button>
-    <button id="mPre">Precon deck</button>
+    <button id="mType">Type a name</button>
+    <button id="mPre">Precon</button>
   </div>
   <div id="scanView">
     <div class="cam" id="cam">
       <video id="video" playsinline muted autoplay></video>
       <div class="guide" id="guide"><div class="band" id="band"></div></div>
+      <div class="hud">
+        <div class="status" id="status" aria-live="polite"></div>
+        <button class="icon" id="torch" aria-label="Flashlight" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 2h10v5l-3 4v11h-4V11L7 7z"/></svg></button>
+        <button class="icon" id="pause" aria-label="Pause scanning" disabled><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg></button>
+      </div>
       <div class="pile" id="pile" hidden></div>
       <div class="start" id="start">
         <div>
-          <h2>Fit the card in the frame</h2>
+          <h2>Ready to scan</h2>
           <p id="startTip">Hold the card close so its name fills the box. New cards add themselves; swap to the next card after the beep.</p>
           <button class="pri" id="go">Start camera</button>
-          <div class="alt"><button id="photoBtn">Take a photo instead</button><button id="camCheck">Camera check</button></div>
+          <div class="alt"><button class="link" id="photoBtn">Take a photo instead</button><button class="link" id="camCheck">Camera check</button></div>
           <div class="note camfix" id="startErr"></div>
           <div class="diag" id="camDiag" hidden></div>
           <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
         </div>
       </div>
-    </div>
-    <div class="camctl">
-      <div class="status" id="status" aria-live="polite">Camera off</div>
-      <button class="icon" id="torch" aria-label="Flashlight" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 2h10v5l-3 4v11h-4V11L7 7z"/></svg></button>
-      <button class="icon" id="pause" aria-label="Pause scanning" disabled><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
-      <button class="snap pri" id="snap" disabled>Scan now</button>
     </div>
   </div>
   <div class="typebox" id="preView" hidden>
@@ -228,15 +307,16 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
     <input id="q" type="text" placeholder="Start typing a card name" enterkeyhint="done" aria-label="Card name" autocomplete="off" autocapitalize="words" spellcheck="false">
     <div class="sug" id="sug" hidden></div>
   </div>
-  <div class="nag" id="nag" hidden><span id="nagText"></span><button class="pri" id="nagSave">Save backup</button><button id="nagLater">Later</button></div>
   <div class="scanbar">
-    <button id="locBtn">Storing in <b id="locName">Unsorted</b></button>
-    <button id="pileBtn">Sort into piles: <b id="pileName">Off</b></button>
+    <button class="chipbtn" id="locBtn"><small>Storing in</small><b id="locName">Unsorted</b></button>
+    <button class="chipbtn" id="pileBtn"><small>Sort into piles</small><b id="pileName">Off</b></button>
+    <button class="snap pri" id="snap" disabled>Scan now</button>
   </div>
+  <div class="nag" id="nag" hidden><span id="nagText"></span><button class="pri" id="nagSave">Back up</button><button id="nagLater">Later</button></div>
   <div class="sum">
     <span class="big" id="sesTotal">$0.00</span>
     <span class="dim" id="sesCount">This session: 0 cards</span>
-    <button id="undo" disabled>Undo</button>
+    <button class="link" id="undo" disabled>Undo</button>
   </div>
   <div class="scroll" id="recent"></div>
 </section>
@@ -244,28 +324,29 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <!-- ============ COLLECTION ============ -->
 <section class="tab" id="tabColl" hidden>
   <div class="cbar">
-    <input type="search" id="cq" placeholder="Search names, types, rules text" aria-label="Search collection">
-    <button id="fBtn">Filters<span class="badge" id="fCount" hidden></span></button>
+    <div class="searchf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="cq" placeholder="Search names, types, rules" aria-label="Search collection"></div>
+    <button class="icon" id="fBtn" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span class="badge" id="fCount" hidden></span></button>
   </div>
   <div class="crow">
-    <label>Sort by<select id="cSort"></select></label>
-    <label>Group by<select id="cGroup"></select></label>
+    <label class="pillsel"><span>Sort</span><select id="cSort" aria-label="Sort by"></select></label>
+    <label class="pillsel"><span>Group</span><select id="cGroup" aria-label="Group by"></select></label>
+    <button id="bulkMove" hidden>Move these…</button>
   </div>
   <div class="sum">
     <span class="big" id="cTotal">$0.00</span>
     <span class="dim" id="cCount">0 cards</span>
-    <button id="selBtn">Select</button>
-    <button id="bulkMove">Move these…</button>
+    <button class="link" id="selBtn">Select</button>
   </div>
   <div class="scroll" id="collList"></div>
   <div class="selbar" id="selBar" hidden>
-    <b id="selCount">Tap cards to select them</b>
-    <button id="selAll">Select all shown</button>
-    <button id="selBox">Move to a box</button>
-    <button id="selDeck">Add to a deck</button>
-    <button id="selOut">Take out of decks</button>
-    <button id="selDel" style="color:var(--red)">Remove</button>
-    <button id="selDone" class="pri">Done</button>
+    <div class="selhead"><b id="selCount">Tap cards to select them</b><button class="link" id="selAll">Select all</button><button class="pri" id="selDone">Done</button></div>
+    <div class="selacts">
+      <button id="selBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg><span>Move to a box</span></button>
+      <button id="selDeck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/></svg><span>Add to a deck</span></button>
+      <button id="selOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l8 4-8 4-8-4z"/><path d="M9 17h6"/></svg><span>Take out of decks</span></button>
+      <button id="selDel" class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Remove</span></button>
+    </div>
   </div>
 </section>
 
@@ -276,36 +357,41 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </main>
 
 <nav class="nav" aria-label="Sections">
-  <button id="tScan" data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scan</button>
-  <button id="tColl" data-t="coll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/></svg>Collection</button>
-  <button id="tDecks" data-t="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/></svg>Decks</button>
+  <button id="tScan" data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scan</button>
+  <button id="tColl" data-t="coll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/></svg>Collection</button>
+  <button id="tDecks" data-t="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/></svg>Decks</button>
 </nav>
 
 <!-- ============ SHEETS ============ -->
 <div class="sheet" id="menuSheet"><div>
-  <h3>Collection file</h3>
-  <div class="btns">
-    <button id="csv">Download CSV</button>
-    <button id="copy">Copy as text list</button>
-    <button id="backup">Save a backup</button>
-    <button id="restoreBtn">Restore a backup</button>
-    <button id="csvImport">Import a CSV file</button>
-    <button id="refresh">Update prices</button>
+  <h3>Settings</h3>
+  <h4>Backup</h4>
+  <div class="group">
+    <button id="backup"><span>Save a backup<small id="backupAge"></small></span></button>
+    <button id="restoreBtn"><span>Restore a backup</span></button>
+  </div>
+  <h4>Import and export</h4>
+  <div class="group">
+    <button id="csvImport"><span>Import a CSV file<small>ManaBox, Moxfield or Archidekt export. Cards go to the place you're storing in.</small></span></button>
+    <button id="csv"><span>Download CSV</span></button>
+    <button id="copy"><span>Copy as text list<small>"1 Name (SET) 123", the format deck sites import</small></span></button>
+    <button id="refresh"><span>Update prices</span></button>
   </div>
   <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   <input type="file" id="csvFile" accept=".csv,.txt,text/csv,text/plain" hidden>
-  <p class="note" id="backupAge"></p>
+  <h4>Scanning</h4>
+  <div class="group">
+    <label class="line">Sound on each add <input type="checkbox" id="optSound"></label>
+    <label class="line">Vibrate on each add (Android) <input type="checkbox" id="optBuzz"></label>
+    <label class="line">Count the same card again after a swap <input type="checkbox" id="optRepeat"></label>
+    <label class="line">New cards are foil <input type="checkbox" id="optFoil"></label>
+    <label class="line"><span>Flag cards with several printings<small>So you can pick the set. Photos read the set code.</small></span> <input type="checkbox" id="optExact"></label>
+    <button class="opt" id="camSw" hidden><span>Switch camera lens</span><span id="camName"></span></button>
+  </div>
   <p class="note" id="offNote"></p>
-  <p class="note">Import a CSV adds Magic cards from a ManaBox, Moxfield or Archidekt export to the place shown under "Storing in". Your collection lives in this browser on this phone. Save a backup now and then (and before clearing browser data). The text list uses the "1 Name (SET) 123" format that Moxfield, Archidekt and ManaBox import.</p>
-  <h3 style="margin-top:18px">Scanning</h3>
-  <label class="line">Sound on each add <input type="checkbox" id="optSound"></label>
-  <label class="line">Vibrate on each add (Android) <input type="checkbox" id="optBuzz"></label>
-  <label class="line">Count the same card again after a swap <input type="checkbox" id="optRepeat"></label>
-  <label class="line">New cards are foil <input type="checkbox" id="optFoil"></label>
-  <label class="line">Flag cards with several printings so you can pick the set (photos read the set code) <input type="checkbox" id="optExact"></label>
-  <button class="opt" id="camSw" hidden style="margin-top:8px"><span>Switch camera lens</span><span id="camName"></span></button>
+  <p class="note">Your collection lives in this browser on this phone. Save a backup now and then, and before clearing browser data.</p>
   <div class="btns">
-    <button id="clear" style="color:var(--red)">Clear this game's collection</button>
+    <button id="clear" class="danger">Clear this game's collection</button>
     <button id="closeMenu" class="pri">Done</button>
   </div>
 </div></div>
@@ -357,7 +443,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <div class="sheet" id="importSheet"><div>
   <h3>Import a deck from Claude</h3>
   <p class="note">In Claude, tap Copy on the deck list (one card per line, like "1 Sol Ring"), then paste it here. The deck is saved, its cards are reserved, and you get a pull list. Cards you don't own are listed separately.</p>
-  <textarea id="importText" rows="10" placeholder="Deck: Sidar Knights&#10;Commander: Sidar Jabari of Zhalfir&#10;1 Sol Ring&#10;1 Arcane Signet&#10;11 Plains" style="width:100%;margin-top:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,system-ui,sans-serif"></textarea>
+  <textarea id="importText" rows="10" placeholder="Deck: Sidar Knights&#10;Commander: Sidar Jabari of Zhalfir&#10;1 Sol Ring&#10;1 Arcane Signet&#10;11 Plains" style="width:100%;margin-top:10px;padding:12px 14px;font-size:15px;line-height:1.4"></textarea>
   <div class="btns"><button id="importPaste">Paste</button><button class="pri" id="importGo">Import deck</button><button data-close>Cancel</button></div>
 </div></div>
 
@@ -570,7 +656,7 @@ function dataMsg(){
   if (s === 'loading') m = opts.game === 'mtg' ? 'Downloading the Magic card list…' : 'Downloading the Lorcana card list… ' + lorProgress;
   if (s === 'failed') m = '<span class="err">Couldn\'t download the card list.</span> Check your connection and reopen the page.';
   dataNote = m;
-  if (!camOn) status(m || (opts.game === 'mtg' ? 'Camera off' : 'Camera off'));
+  if (!camOn) status(m);
 }
 let dataNote = '';
 
@@ -908,11 +994,11 @@ function selUpdate(){
 function setSel(on){
   selMode = on; sel.clear(); selArm = '';
   $('selBar').hidden = !on; $('selBtn').hidden = on; $('bulkMove').hidden = on;
-  $('selDel').textContent = 'Remove'; $('selOut').textContent = 'Take out of decks';
+  $('selDel').querySelector('span').textContent = 'Remove'; $('selOut').querySelector('span').textContent = 'Take out of decks';
   selUpdate(); renderColl();
 }
 let selArm = '';
-function rowHTML(it, flash, extra){
+function rowHTML(it, flash, extra, compact){
   const ds = gameDecks(it.game).length ? allocations().byRow.get(it) : null;
   const dk = ds ? '<span class="dk">In ' + deckBadge(ds) + '</span>' + (it.qty > ds.length ? ', ' + (it.qty - ds.length) + ' free' : '') + ' · ' : '';
   const picking = selMode && opts.tab === 'coll';
@@ -926,12 +1012,12 @@ function rowHTML(it, flash, extra){
     <img src="${esc(it.img)}" alt="" loading="lazy">
     <div><div class="n">${esc(it.name)}</div>
       <div class="s">${dk}${it.foil ? '<span style="color:var(--gold)">Foil · </span>' : ''}${esc(it.setName || it.set)}${it.loc ? ' · ' + esc(it.loc) : ''}${extra ? ' · ' + extra : ''}</div></div>
-    <div class="ctl">
+    ${compact ? `<div class="qp"><span class="qx">×${it.qty}</span><span class="p">${money(unitPrice(it))}</span></div>` : `<div class="ctl">
       <span class="p">${money(unitPrice(it))}</span>
       <button data-act="dec" aria-label="One fewer">−</button>
       <span class="q">${it.qty}</span>
       <button data-act="inc" aria-label="One more">+</button>
-    </div>
+    </div>`}
   </div>`;
 }
 function onRowClick(e){
@@ -968,7 +1054,7 @@ function openCard(it){
     <h4>Stored in</h4>
     <button class="opt" data-a="loc"><span>${esc(it.loc || 'Unsorted')}</span><span>Move</span></button>
     ${deckSectionHTML(it)}
-    <div class="btns"><button data-a="del" style="color:var(--red)">Remove from collection</button><button class="pri" data-close>Done</button></div>`;
+    <div class="btns"><button data-a="del" class="danger">Remove from collection</button><button class="pri" data-close>Done</button></div>`;
   openSheet('cardSheet');
 }
 $('cardBody').addEventListener('click', e => {
@@ -1062,7 +1148,7 @@ function renderScanList(flashKey){
   if (opts.mode === 'pre' && opts.tab === 'scan') { $('undo').disabled = !undoStack.length; return; }
   const list = session.filter(x => x.game === opts.game && items.includes(x));
   const n = list.reduce((s, x) => s + x.qty, 0);
-  $('sesCount').textContent = 'This session: ' + n + (n === 1 ? ' card' : ' cards');
+  $('sesCount').textContent = n + (n === 1 ? ' card' : ' cards') + ' this session';
   $('sesTotal').textContent = money(list.reduce((s, x) => s + unitPrice(x) * x.qty, 0));
   $('undo').disabled = !undoStack.length;
   if (!list.length) {
@@ -1748,7 +1834,7 @@ function renderColl(){
   if (!gameItems().length) { $('collList').innerHTML = '<p class="empty">No ' + (opts.game === 'mtg' ? 'Magic' : 'Lorcana') + ' cards yet. Scan or type some in the Scan tab.</p>'; return; }
   if (!list.length) { $('collList').innerHTML = '<p class="empty">No cards match. Clear the search or filters.</p>'; return; }
   let html = '', shown = 0;
-  if (g === 'none') { html = list.slice(0, collLimit).map(c => rowHTML(c)).join(''); shown = Math.min(list.length, collLimit); }
+  if (g === 'none') { html = list.slice(0, collLimit).map(c => rowHTML(c, false, '', true)).join(''); shown = Math.min(list.length, collLimit); }
   else {
     const groups = new Map();
     for (const c of list) { const k = groupKey(c, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
@@ -1762,7 +1848,7 @@ function renderColl(){
       const gl = groups.get(k), cnt = gl.reduce((t, x) => t + x.qty, 0);
       html += `<div class="gh"><h3>${esc(k)}</h3><span>${cnt} cards · ${money(gl.reduce((t, x) => t + unitPrice(x) * x.qty, 0))}</span></div>`;
       const part = gl.slice(0, collLimit - shown); shown += part.length;
-      html += part.map(c => rowHTML(c)).join('');
+      html += part.map(c => rowHTML(c, false, '', true)).join('');
     }
   }
   if (shown < list.length) html += `<div class="btns"><button id="more">Show more (${list.length - shown} left)</button></div>`;
@@ -1777,8 +1863,8 @@ $('selBox').onclick = () => openLoc({items:[...sel]});
 $('selDeck').onclick = () => openDeckPick({cards:[...sel]});
 function armed(id, label){
   if (selArm === id) return true;
-  selArm = id; $(id).textContent = 'Tap again: ' + label;
-  setTimeout(() => { if (selArm === id) { selArm = ''; $('selDel').textContent = 'Remove'; $('selOut').textContent = 'Take out of decks'; } }, 3000);
+  selArm = id; $(id).querySelector('span').textContent = 'Tap again: ' + label;
+  setTimeout(() => { if (selArm === id) { selArm = ''; $('selDel').querySelector('span').textContent = 'Remove'; $('selOut').querySelector('span').textContent = 'Take out of decks'; } }, 3000);
   return false;
 }
 $('selOut').onclick = () => {
@@ -1788,7 +1874,7 @@ $('selOut').onclick = () => {
   afterDeckMove(n ? 'Took ' + n + (n === 1 ? ' card' : ' cards') + ' out of decks' : 'None of those were in a deck'); setSel(false);
 };
 $('selDel').onclick = () => {
-  if (!armed('selDel', 'remove from collection')) return;
+  if (!armed('selDel', 'remove')) return;
   const n = [...sel].reduce((t, x) => t + x.qty, 0);
   items = items.filter(x => !sel.has(x)); for (const x of sel) { const i = session.indexOf(x); if (i >= 0) session.splice(i, 1); }
   saveItems(); decksDirty = true; setSel(false); renderScanList(); toast('Removed ' + n + (n === 1 ? ' card' : ' cards'));
@@ -1996,20 +2082,16 @@ function renderDecks(){
   const mtgCount = items.filter(x => x.game === 'mtg').reduce((t, x) => t + x.qty, 0);
   const missing = items.filter(x => x.game === 'mtg' && !x.meta).length;
   if (decksDirty || !cmdCache) { cmdCache = rankCommanders(); decksDirty = false; }
-  let h = `<div class="card"><h3>Your best Commander decks</h3>
-    <p>Every legendary creature in your collection is scored by how good a 100-card deck your other cards make for it: card quality (how often each card is played in Commander), ramp, card draw, removal, board wipes, and how well the cards match what the commander does.</p>
-    <label class="line" style="display:flex;justify-content:space-between;gap:12px;margin-top:10px"><span>Don't reuse cards already in saved decks</span><input type="checkbox" id="optReserve" ${opts.reserve ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--mint)"></label>
-    </div>
-    <div class="card"><h3>Work with Claude</h3>
-    <p>Send your whole collection to your Claude project, and bring Claude's decks back here to save them and get a pull list.</p>
-    <div class="btns"><button class="pri" id="sendPool">Send my pool to Claude</button><button id="importDeck">Import a deck from Claude</button></div></div>`;
+  let h = `<div class="acts"><button id="importDeck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Import a deck list</button><button id="sendPool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg>Send my pool to Claude</button></div>`;
   if (missing) h += `<p class="note">Loading details for ${missing} cards…</p>`;
   if (gameDecks('mtg').length) {
-    h += '<h3 style="margin-top:18px">Saved decks</h3>';
+    h += '<div class="sect"><h3>Your decks</h3><span>' + gameDecks('mtg').length + '</span></div>';
     h += gameDecks('mtg').map(d => { const c = items.find(x => x.name === d.cmdr && x.game === 'mtg');
-      return `<button class="cmd" data-saved="${esc(d.id)}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? '—'}</span></button>`; }).join('');
+      return `<button class="cmd" data-saved="${esc(d.id)}"><img src="${esc(c?.img || '')}" alt=""><span><div class="n">${esc(d.title)}</div><div class="s">${c ? pipsHTML(c) : ''} ${deckSize(d)} cards${d.missing?.length ? ' · ' + d.missing.length + ' not owned' : ''}</div></span><span class="score">${d.score ?? ''}</span></button>`; }).join('');
   }
-  h += '<h3 style="margin-top:18px">Commanders in your collection</h3>';
+  h += `<div class="sect"><h3>Best commanders in your collection</h3></div>
+    <label class="line"><span>Don't reuse cards already in your decks</span><input type="checkbox" id="optReserve" ${opts.reserve ? 'checked' : ''}></label>
+    <details class="how"><summary>How the scores work</summary><p>Each legendary creature is scored by the 100-card deck your other cards make for it: card quality (how often each card is played in Commander), ramp, card draw, removal, board wipes, and how well the cards match what the commander does. Tap one to see the deck.</p></details>`;
   if (!mtgCount) h += '<p class="empty">Scan some Magic cards first.</p>';
   else if (!cmdCache.length) h += '<p class="empty">No legendary creatures found yet. Keep scanning; any legendary creature can lead a deck.</p>';
   else h += cmdCache.slice(0, 40).map((x, i) => {
@@ -2062,9 +2144,9 @@ function renderDeck(){
   const avg = spells.length ? (spells.reduce((t, y) => t + (y.c.meta.cmc || 0), 0) / spells.length).toFixed(2) : '0';
   const value = (cmdr ? cmdr.price : 0) + (partner ? partner.price : 0) + cards.reduce((t, y) => t + (y.c.price || 0), 0);
   const secs = ['Ramp','Card draw','Removal','Board wipes','Creatures','Other spells','Lands'];
-  let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All commanders</button></div>
+  let h = `<div class="dnav"><button class="link" data-a="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Decks</button></div>
     <div class="dhead"><img src="${esc(cmdr?.imgL || cmdr?.img || '')}" alt="">
-      <div><h2 style="font-size:28px">${esc(d.title)}</h2>
+      <div><h2>${esc(d.title)}</h2>
         <div class="s" style="margin-top:4px">${cmdr ? pipsHTML(cmdr) : ''} ${d.score == null ? (d.fromPrecon ? 'Precon as printed (' + esc(d.fromPrecon) + ')' : 'From Claude') : 'Deck score <b style="color:var(--gold)">' + d.score + '</b>'}</div>
         ${d.themes?.length || d.tribes?.length ? `<p class="note">Plays around: ${esc([...(d.tribes || []).map(t => cap(t) + ' creatures'), ...(d.themes || [])].join(', '))}</p>` : ''}
         ${d.partner ? '<p class="note">Second commander: <b>' + esc(d.partner) + '</b>' + (partner ? ' · ' + esc(copyFor(d, d.partner)?.loc || 'Unsorted') : ' · not in your collection') + '</p>' : ''}
@@ -2073,11 +2155,12 @@ function renderDeck(){
     <div class="curve">${curve.map((n, i) => `<div><span>${n}</span><i style="height:${n / maxC * 60}px"></i>${i === 7 ? '7+' : i}</div>`).join('')}</div>
     ${total !== 100 ? `<div class="warn">This deck has ${total} cards; Commander decks need exactly 100. Adjust the basic lands below.</div>` : ''}
     ${d.warn?.length ? `<div class="warn"><b>Thin spots in your pool</b><ul style="margin:4px 0 0;padding-left:18px">${d.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-    <div class="btns">
-      ${d.id ? '<button data-a="unsave" style="color:var(--red)">Delete deck</button>' : '<button class="pri" data-a="save">Save deck</button>'}
-      <button data-a="copy">Copy deck list</button><button data-a="pull">Pull list</button><button data-a="rebuild">Rebuild</button>
+    <div class="dbar">
+      ${d.id ? '<button class="pri" data-a="pull">Pull list</button>' : '<button class="pri" data-a="save">Save</button><button data-a="pull">Pull list</button>'}
+      <button data-a="copy">Copy list</button>
+      <details class="more"><summary aria-label="More deck actions"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary><div class="menu"><button data-a="rebuild">Rebuild from my collection</button>${d.id ? '<button data-a="unsave" class="danger">Delete deck</button>' : ''}</div></details>
     </div>
-    <p class="note">Tap any card to swap it for another card from your collection.</p>
+    <p class="note">Tap a card to swap it for another from your collection.</p>
     ${d.missing?.length ? `<div class="warn"><b>Not in your collection (${d.missing.length})</b><div class="oracle" style="margin-top:4px">${d.missing.map(esc).join('\n')}</div><p class="note">Scan these if you own them, or treat this as a shopping list. Copy deck list includes them.</p></div>` : ''}`;
   for (const s of secs) {
     const list = cards.filter(y => y.x.sec === s).sort((a, b) => (a.c.meta.cmc || 0) - (b.c.meta.cmc || 0) || a.c.name.localeCompare(b.c.name));
@@ -2095,13 +2178,10 @@ let lorAddList = [];
 const lorPips = inks => [...inks].map(i => `<span class="pip" style="background:${LOR_INK[i] || '#999'}"></span>`).join('');
 function renderLorDecks(){
   const list = gameDecks('lor'), n = items.filter(x => x.game === 'lor').reduce((t, x) => t + x.qty, 0);
-  let h = `<div class="card"><h3>Lorcana decks</h3>
-    <p>60 cards or more, up to 4 copies of a card, one or two inks. Each deck claims physical copies from your collection, so every card shows which deck it is in.</p>
-    <form id="lorNewForm" style="display:flex;gap:8px;margin-top:10px" onsubmit="return false"><input type="text" id="lorNewName" placeholder="New deck name" style="flex:1"><button class="pri" id="lorNew">Create</button></form>
-    <div class="btns"><button id="lorStarter">Add a starter deck</button><button id="importDeck">Import a deck list</button></div></div>
-    <div class="card"><h3>Work with Claude</h3><p>Send your Lorcana collection to Claude to build decks from it, then import the list Claude gives you.</p>
-    <div class="btns"><button class="pri" id="sendPool">Send my Lorcana pool</button></div></div>`;
-  h += '<h3 style="margin-top:18px">Saved decks</h3>';
+  let h = `<form id="lorNewForm" style="display:flex;gap:8px;margin-top:2px" onsubmit="return false"><input type="text" id="lorNewName" placeholder="New deck name" style="flex:1" aria-label="New deck name"><button class="pri" id="lorNew">Create</button></form>
+    <div class="acts"><button id="lorStarter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>Add a starter deck</button><button id="importDeck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Import a deck list</button></div>
+    <div class="acts" style="grid-template-columns:1fr;margin-top:8px"><button id="sendPool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg>Send my Lorcana pool to Claude</button></div>`;
+  h += '<div class="sect"><h3>Your decks</h3><span>' + (list.length || '') + '</span></div><p class="note" style="margin-top:0">60+ cards, up to 4 copies each, one or two inks. Each deck claims real copies from your collection.</p>';
   if (!list.length) h += '<p class="empty">' + (n ? 'No Lorcana decks yet. Create one, add a starter deck, or import a list.' : 'Scan or add some Lorcana cards first, or add a starter deck.') + '</p>';
   else h += list.map(d => {
     const top = d.cards.map(x => findCard(x.name, 'lor')).filter(Boolean).sort((a, b) => (b.price || 0) - (a.price || 0))[0];
@@ -2127,9 +2207,9 @@ function renderLorDeck(){
   if (inks.size > 2) warns.push('Uses ' + inks.size + ' inks (' + [...inks].join(', ') + '). Lorcana decks allow two.');
   if (inkable < nCards * .6 && nCards >= 20) warns.push('Only ' + inkable + ' of ' + nCards + ' cards are inkable. Most decks run 40 or more.');
   const src = d.fromPrecon ? 'Starter deck as printed' : d.fromClaude ? 'From Claude' : 'Built here';
-  let h = `<div class="btns" style="margin-top:12px"><button data-a="back">‹ All Lorcana decks</button></div>
+  let h = `<div class="dnav"><button class="link" data-a="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Decks</button></div>
     <div class="dhead"><img src="${esc(top?.imgL || top?.img || '')}" alt="">
-      <div><h2 style="font-size:28px">${esc(d.title)}</h2>
+      <div><h2>${esc(d.title)}</h2>
         <div class="s" style="margin-top:4px">${lorPips(inks)} ${esc([...inks].join(' & ') || 'No ink yet')} · ${src}</div>
         <div class="stats"><div><b>${total}</b>cards</div><div><b>${inkable}</b>inkable</div><div><b>${money(value)}</b>value</div></div>
         <p class="note">Average ink cost ${avg}</p>
@@ -2138,14 +2218,13 @@ function renderLorDeck(){
     ${warns.length ? '<div class="warn">' + warns.map(esc).join('<br>') + '</div>' : ''}
     ${short.length ? '<div class="warn"><b>Short on copies</b><br>' + short.map(z => esc(z.y.x.name) + ': have ' + z.have + ' free of ' + cq(z.y.x) + (shortOf(d, z.y.x.name) ? ' (also used by ' + esc(shortOf(d, z.y.x.name)) + ')' : '')).join('<br>') + '</div>' : ''}
     ${d.missing?.length ? `<div class="warn"><b>Not in your collection (${d.missing.length})</b><div class="oracle" style="margin-top:4px">${[...countBy(d.missing)].map(([n, k]) => k + ' ' + esc(n)).join('\n')}</div><p class="note">Scan these if you own them; they join the deck automatically.</p></div>` : ''}
-    <div class="btns">
-      <button data-a="unsave" style="color:var(--red)">Delete deck</button><button data-a="copy">Copy deck list</button><button data-a="pull">Pull list</button>
+    <div class="dbar">
+      <button class="pri" data-a="pull">Pull list</button><button data-a="copy">Copy list</button>
+      <details class="more"><summary aria-label="More deck actions"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary><div class="menu"><div class="rn"><input type="text" id="lorTitle" value="${esc(d.title)}" aria-label="Deck name"><button data-a="rename">Rename</button></div><button data-a="unsave" class="danger">Delete deck</button></div></details>
     </div>
-    <div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="lorTitle" value="${esc(d.title)}" style="flex:1" aria-label="Deck name"><button data-a="rename">Rename</button></div>
-    <h4>Add cards from your collection</h4>
-    <input type="search" id="lorFind" placeholder="Search your Lorcana cards" style="width:100%" autocomplete="off">
+    <div class="searchf" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="lorFind" placeholder="Add cards from your collection" autocomplete="off" aria-label="Add cards from your collection"></div>
     <div id="lorFound"></div>
-    <p class="note">Tap a card's name to see it, move a copy to another deck, or take it out. − and + change the number of copies.</p>`;
+    <p class="note">Tap a card to see it or move it to another deck. − and + change copies.</p>`;
   for (const sec of LOR_SECS) {
     const list = rows.filter(y => lorSec(y.c) === sec).sort((a, b) => (a.c.meta?.cost ?? 0) - (b.c.meta?.cost ?? 0) || a.c.name.localeCompare(b.c.name));
     if (!list.length) continue;
@@ -2706,7 +2785,7 @@ function addPrecon(loc, saveDeck, withBasics, show){
 function setMode(m){
   opts.mode = m; saveOpts();
   $('mScan').setAttribute('aria-pressed', m === 'scan'); $('mType').setAttribute('aria-pressed', m === 'type'); $('mPre').setAttribute('aria-pressed', m === 'pre');
-  $('scanView').hidden = m !== 'scan'; $('typeView').hidden = m !== 'type'; $('preView').hidden = m !== 'pre';
+  $('scanView').hidden = m !== 'scan'; $('typeView').hidden = m !== 'type'; $('preView').hidden = m !== 'pre'; $('snap').hidden = m !== 'scan';
   if (m === 'type') { q.focus(); suggest(); } else sug.hidden = true;
   if (m === 'scan') requestAnimationFrame(layout);
   if (m === 'pre') showPrecons();
@@ -2722,9 +2801,12 @@ function setTab(t){
   if (t === 'scan') requestAnimationFrame(layout);
 }
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+/* close an open "more" menu when tapping anywhere else */
+document.addEventListener('click', e => document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
 async function setGame(g){
   opts.game = g; saveOpts();
   $('gMtg').setAttribute('aria-pressed', g === 'mtg'); $('gLor').setAttribute('aria-pressed', g === 'lor');
+  $('mPre').textContent = g === 'mtg' ? 'Precon' : 'Starter deck';
   $('startTip').textContent = g === 'mtg' ? 'Hold the card close so its name fills the box. New cards add themselves; swap to the next card after the beep.'
     : 'Hold the card close so the name and subtitle fill the box. New cards add themselves; swap to the next card after the beep.';
   if (selMode) setSel(false);
