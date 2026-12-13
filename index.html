@@ -492,7 +492,9 @@ const saveOpts = () => ls.set('opts', opts);
 let items = [], decks = [];
 let saveTimer;
 let allocCache = null;
-const saveItems = () => { allocCache = null; clearTimeout(saveTimer); saveTimer = setTimeout(() => idb.set('items', items), 300); };
+const saveItems = () => { allocCache = null; clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; idb.set('items', items); }, 300); };
+/* write now if a save is waiting (the phone can freeze the page before the 300 ms timer runs) */
+const flushItems = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; idb.set('items', items); } };
 const saveDecks = () => { allocCache = null; return idb.set('decks', decks); };
 
 /* =====================================================================
@@ -503,11 +505,19 @@ async function api(url, body){
   const now = Date.now(), at = Math.max(now, nextSlot);
   nextSlot = at + 105;
   if (at > now) await new Promise(r => setTimeout(r, at - now));
-  try {
-    const res = await fetch(url, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
-    return res.ok ? await res.json() : null;
-  } catch { return null; }
+  /* one retry for a dropped connection, rate limit (429) or server hiccup (5xx); a 404 is a real "not found" */
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
+      if (res.ok) return await res.json();
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch {}
+    if (attempt === 0) await new Promise(r => setTimeout(r, 1200));
+  }
+  if (navigator.onLine && Date.now() - apiWarned > 20000) { apiWarned = Date.now(); toast('Card lookup is not answering. Try again in a moment.'); }
+  return null;
 }
+let apiWarned = 0;
 
 /* =====================================================================
    Name index: matches messy camera reads to real card names
@@ -2822,7 +2832,8 @@ async function setGame(g){
 }
 document.querySelectorAll('.top .seg button').forEach(b => b.onclick = () => { if (opts.game !== b.dataset.g) setGame(b.dataset.g); });
 function renderAll(){ renderScanList(); if (opts.tab === 'coll') renderColl(); if (opts.tab === 'decks') renderDecks(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveItems(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushItems(); });
+window.addEventListener('pagehide', flushItems);
 /* back online: fill in the cards that were filed without a connection */
 window.addEventListener('online', () => { if (items.some(x => x.pending)) { toast('Back online. Filling in card details…'); backfill(); } });
 async function offlineNote(){
